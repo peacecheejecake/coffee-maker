@@ -47,8 +47,13 @@ test('check-in QR: issued with the rules, then scanned with the camera to check 
   const errors = trackErrors(page);
   await page.addInitScript(() => {
     const real = crypto.getRandomValues.bind(crypto);
-    crypto.getRandomValues = <T extends ArrayBufferView | null>(array: T): T =>
-      array instanceof Uint8Array && array.length === 20 ? (array.fill(0) as T) : real(array);
+    crypto.getRandomValues = <T extends ArrayBufferView | null>(array: T): T => {
+      if (array instanceof Uint8Array && array.length === 20) {
+        array.fill(0);
+        return array;
+      }
+      return real(array);
+    };
   });
   await page.clock.install({ time: new Date('2026-10-23T01:00:00Z') });
   await createGroup(page, '지원', 'attendance');
