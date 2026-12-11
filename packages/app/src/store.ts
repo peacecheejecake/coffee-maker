@@ -37,6 +37,7 @@ import {
   type LocateFailure,
   type LocateResult,
   type MetaStore,
+  type PhoneApprovalPort,
   type PlayerClaim,
   type PushPort,
   type PushResult,
@@ -151,6 +152,8 @@ export interface LedgerActions {
    * code) when they ask for the QR.
    */
   checkIn(qrCode?: string): Promise<Decision>;
+  /** Checks the device user in with the position of a phone that approved it (ADR 0006). */
+  checkInByPhone(fix: GeoFix): Promise<Decision>;
   /** Turning it on asks for location permission first; resolves to the resulting setting. */
   setAutoCheckIn(on: boolean): Promise<boolean>;
   /**
@@ -184,6 +187,8 @@ export type LedgerStore = StoreApi<LedgerStoreState & LedgerActions> & {
   supportsPush: boolean;
   /** True when the device can report its position. */
   supportsLocation: boolean;
+  /** Approving a PC's check-in from a phone; null without a remote to carry it. */
+  phoneApproval: PhoneApprovalPort | null;
   /** Makes sure a group created offline exists on the server. False for local-only groups. */
   ensureRegistered(): Promise<boolean>;
 };
@@ -199,6 +204,8 @@ export interface LedgerStoreDeps {
   push?: PushPort | null;
   /** Device position, for the workplace check (attendance mode). */
   geolocation?: GeolocationPort | null;
+  /** Carries phone approvals for PCs that cannot locate themselves; only meaningful together with a remote. */
+  phoneApproval?: PhoneApprovalPort | null;
   clock?: Clock;
   newId?: () => string;
 }
@@ -227,6 +234,7 @@ export function createLedgerStore({
   assets = null,
   push = null,
   geolocation = null,
+  phoneApproval = null,
   clock = systemClock,
   newId = () => ulid(clock.now().getTime()),
 }: LedgerStoreDeps): LedgerStore {
@@ -548,6 +556,8 @@ export function createLedgerStore({
         return checkInAt(await readPlace(), qr);
       },
 
+      checkInByPhone: (position) => get().dispatch({ type: 'CheckIn', position, phoneApproved: true }),
+
       async setAutoCheckIn(on) {
         const { groupId } = get();
         if (!groupId) return false;
@@ -729,6 +739,7 @@ export function createLedgerStore({
     supportsEvidence: assets !== null,
     supportsPush: remote !== null && !!push?.supported(),
     supportsLocation: !!geolocation?.supported(),
+    phoneApproval: phoneApproval?.supported() ? phoneApproval : null,
     ensureRegistered,
   });
 }

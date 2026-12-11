@@ -1,4 +1,5 @@
-import { JoinScreen, useUi } from '@coffee/ui';
+import { APPROVE_PATH } from '@coffee/core';
+import { ApproveScreen, JoinScreen, useUi } from '@coffee/ui';
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { Home, TvHome } from './Home';
 import { onNativeNotice } from './native';
@@ -41,6 +42,7 @@ export function App() {
   }
   const code = joinCode(path);
   if (code) return <JoinScreen code={code} onDone={goHome} />;
+  if (path === APPROVE_PATH) return <ApproveScreen onDone={goHome} />;
   if (path.startsWith('/tv')) return <TvHome />;
   return <Home autoDemo={path.startsWith('/demo')} />;
 }

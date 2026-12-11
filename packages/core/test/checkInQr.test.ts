@@ -94,6 +94,18 @@ describe('check-in with the QR', () => {
     l.run(B, { type: 'CheckIn', qrCode: CODE, position: at(0) });
   });
 
+  it('a phone approval stands in for the QR, but only with a position inside the workplace', () => {
+    const office: Workplace = { lat: 37.5665, lng: 126.978, radiusMeters: 150 };
+    const at = (dLat: number): GeoFix => ({ lat: office.lat + dLat, lng: office.lng, accuracyMeters: 20 });
+    const l = withQr({ workplace: office });
+    expect(l.fail(B, { type: 'CheckIn', phoneApproved: true }).code).toBe('LocationRequired');
+    expect(l.fail(B, { type: 'CheckIn', phoneApproved: true, position: at(0.01) }).code).toBe('OutsideWorkplace');
+    const [e] = l.run(B, { type: 'CheckIn', phoneApproved: true, position: at(0) });
+    expect(JSON.stringify(e)).not.toMatch(/phoneApproved|37\.56/);
+    // Nothing to compare the position with: the QR is still needed.
+    expect(withQr().fail(B, { type: 'CheckIn', phoneApproved: true, position: at(0) }).code).toBe('QrRequired');
+  });
+
   it('a new QR replaces the old one by motion; turning it off frees check-ins', () => {
     const l = withQr();
     const [p] = l.run(B, { type: 'ProposeMotion', motion: { kind: 'ruleset', ruleset: { ...DEFAULT_RULESET, checkInQr: checkInQrFor(OTHER) } } });

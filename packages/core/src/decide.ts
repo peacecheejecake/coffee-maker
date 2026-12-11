@@ -88,9 +88,10 @@ export type Command =
   | { type: 'AdoptRules'; ruleset: Ruleset }
   /**
    * `position` is required when the rules set a workplace, `qrCode` (the scanned code) when they ask for the QR;
-   * both are checked, never stored.
+   * both are checked, never stored. `phoneApproved`: the position comes from a phone that approved this check-in
+   * (PCs on wired LAN); inside the workplace it also stands in for the QR, which such a PC has no camera to scan.
    */
-  | { type: 'CheckIn'; position?: GeoFix; qrCode?: string }
+  | { type: 'CheckIn'; position?: GeoFix; qrCode?: string; phoneApproved?: boolean }
   /** Records every work day that ended without a check-in (any member may do this). */
   | { type: 'SettleAttendance' }
   | { type: 'SetHoliday'; date: WorkDate; name: string; off: boolean }
@@ -506,7 +507,8 @@ function checkIn(s: LedgerState, cmd: Cmd<'CheckIn'>, ctx: DecideContext, make: 
   }
   // The position is checked here and then dropped: it is the device's word, and the server keeps no trail of it.
   const { workplace, checkInQr } = rulesetAt(s, ctx.today);
-  if (checkInQr) {
+  // Without a workplace a phone's position proves nothing, so then the QR still has to be scanned.
+  if (checkInQr && !(cmd.phoneApproved && workplace)) {
     if (cmd.qrCode === undefined) return fail('QrRequired', 'Check-ins need the check-in QR');
     if (!matchesCheckInQr(checkInQr, cmd.qrCode)) return fail('QrMismatch', 'Not this group\'s check-in QR');
   }

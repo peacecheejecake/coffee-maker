@@ -10,6 +10,7 @@ export * from './ids';
 export * from './judge';
 export * from './motion';
 export * from './motionRules';
+export * from './phoneApproval';
 export * from './player';
 export * from './policy';
 export * from './result';
