@@ -97,32 +97,55 @@ describe('on the PC', () => {
     expect(checkedIn(store)).toBeUndefined();
   });
 
-  it('is offered when the position is unknown, and trying again says so', async () => {
-    const { store } = await pc({ position: { ok: false, reason: 'unavailable' } });
-    renderPc(store);
+  const mainButton = () => screen.queryByRole('button', { name: /출두 체크|QR 찍고|위치를 알 수 없습니다|위치 확인 중|부정확/ });
+  const retryButton = () => screen.queryByRole('button', { name: '위치 다시 확인' });
+
+  it.each([false, true])('takes the place of the button when the position is unknown (check-in QR: %s)', async (qr) => {
+    renderPc((await pc({ position: { ok: false, reason: 'unavailable' }, qr })).store);
     expect(approveButton()).toBeTruthy();
-    await userEvent.click(screen.getByRole('button', { name: '위치 다시 확인' }));
-    // Once on the button, once in the toast.
-    expect(await screen.findAllByText(/위치를 알 수 없습니다/)).toHaveLength(2);
+    expect(mainButton()).toBeNull();
+    expect(retryButton()).toBeNull();
   });
 
-  it('is offered when the browser never answers the position request', async () => {
-    const { store } = await pc();
+  it('stands next to a label that says more, where trying again reports back', async () => {
+    renderPc((await pc()).store);
+    expect(approveButton()).toBeTruthy();
+    await userEvent.click(retryButton()!);
+    // Once on the button, once in the toast.
+    expect(await screen.findAllByText(/위치가 부정확합니다/)).toHaveLength(2);
+    cleanup();
+    renderPc((await pc({ position: { ok: false, reason: 'denied' } })).store);
+    expect(screen.getByRole('button', { name: /위치 권한이 필요합니다/ })).toBeTruthy();
+    expect(approveButton()).toBeTruthy();
+  });
+
+  it.each([false, true])('is hidden while locating, until the browser is taking too long (check-in QR: %s)', async (qr) => {
+    const { store } = await pc({ qr });
     vi.useFakeTimers();
     try {
       store.setState({ place: { kind: 'locating' } });
       renderPc(store);
+      act(() => void vi.advanceTimersByTime(14_000));
       expect(screen.getByRole('button', { name: /위치 확인 중/ })).toBeTruthy();
       expect(approveButton()).toBeNull();
-      act(() => void vi.advanceTimersByTime(3_000));
+      expect(retryButton()).toBeNull();
+      act(() => void vi.advanceTimersByTime(1_000));
       expect(approveButton()).toBeTruthy();
-      expect(screen.getByRole('button', { name: '위치 다시 확인' })).toBeTruthy();
-      // An answer inside the workplace leaves nothing to work around.
+      expect(mainButton()).toBeNull();
+      // A late answer still counts.
       act(() => store.setState({ place: { kind: 'inside', distanceMeters: 5, accuracyMeters: 15, at: 0 } as never }));
-      expect(approveButton()).toBeNull();
+      expect(mainButton()).toHaveProperty('disabled', false);
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('a phone that cannot locate itself keeps the label and the retry', async () => {
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: q === '(pointer: coarse)' }));
+    renderPc((await pc({ position: { ok: false, reason: 'unavailable' } })).store);
+    expect(mainButton()).toHaveProperty('disabled', true);
+    expect(retryButton()).toBeTruthy();
+    expect(approveButton()).toBeNull();
   });
 
   it('is offered only where it helps', async () => {
