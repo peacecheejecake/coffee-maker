@@ -205,7 +205,8 @@ export function createNativePush(): PushPort {
     .catch(() => {});
 
   return {
-    supported: () => true,
+    // Registering on Android without a Firebase config crashes the app, so such builds do not offer push at all.
+    supported: () => platform === 'ios' || import.meta.env.VITE_ANDROID_PUSH === '1',
     permission: () => permission,
     async subscribe() {
       const p = await plugin();

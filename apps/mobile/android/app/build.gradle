@@ -7,7 +7,8 @@ android {
         applicationId "app.coffeemaker.underworld"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
+        // Stores refuse a build number they have seen; scripts/release-mobile.mjs passes a growing one.
+        versionCode((project.findProperty('coffeeBuild') ?: '1') as Integer)
         versionName "1.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
@@ -16,8 +17,21 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    // Release signing comes from the environment (scripts/release-mobile.mjs); without it release builds stay unsigned.
+    def keystore = System.getenv('COFFEE_KEYSTORE')
+    if (keystore) {
+        signingConfigs {
+            release {
+                storeFile file(keystore)
+                storePassword System.getenv('COFFEE_KEYSTORE_PASSWORD')
+                keyAlias 'coffee-maker'
+                keyPassword System.getenv('COFFEE_KEYSTORE_PASSWORD')
+            }
+        }
+    }
     buildTypes {
         release {
+            if (keystore) signingConfig signingConfigs.release
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
