@@ -121,6 +121,25 @@ export interface GeolocationPort {
   current(): Promise<LocateResult>;
 }
 
+/** What the PC made of a phone's approval: checked in, refused (a DomainError code), or nobody answered. */
+export type ApprovalAnswer = { ok: true } | { ok: false; code: string };
+export const NO_ANSWER = 'NoAnswer';
+
+/**
+ * Carries a phone's position to the PC that shows the approval QR, and the PC's answer back (ADR 0006). Both ends
+ * know the one-time token from the QR; nothing is stored on the way and the relay cannot read it.
+ */
+export interface PhoneApprovalPort {
+  supported(): boolean;
+  /**
+   * PC: waits for phones until the returned function is called; an answer already being worked out is still sent.
+   * `onReady` tells whether a phone could get through right now.
+   */
+  listen(token: string, onFix: (fix: GeoFix) => Promise<ApprovalAnswer>, onReady: (ready: boolean) => void): () => void;
+  /** Phone: sends its position and waits for the answer. Never rejects. */
+  send(token: string, fix: GeoFix): Promise<ApprovalAnswer>;
+}
+
 /** Evidence photos for redemptions (receipts, the coffee itself). */
 export interface AssetStore {
   /** Stores an already-compressed image and returns its id. */

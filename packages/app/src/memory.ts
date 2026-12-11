@@ -1,5 +1,5 @@
 import type { GroupId, LedgerEvent } from '@coffee/core';
-import type { AssetStore, EventStore, GeolocationPort, LocateResult, MetaStore } from './ports';
+import { NO_ANSWER, type AssetStore, type EventStore, type GeolocationPort, type LocateResult, type MetaStore, type PhoneApprovalPort } from './ports';
 
 /** Scripted position for tests: set `next` to what the device should report. */
 export function createFakeGeolocation(
@@ -15,6 +15,23 @@ export function createFakeGeolocation(
     },
   };
   return fake;
+}
+
+/** Both ends of a phone approval in one process. */
+export function createMemoryPhoneApproval(): PhoneApprovalPort & { tokens: string[] } {
+  const listeners = new Map<string, Parameters<PhoneApprovalPort['listen']>[1]>();
+  return {
+    /** Every token ever listened on, oldest first. */
+    tokens: [],
+    supported: () => true,
+    listen(token, onFix, onReady) {
+      this.tokens.push(token);
+      listeners.set(token, onFix);
+      onReady(true);
+      return () => void listeners.delete(token);
+    },
+    send: async (token, fix) => (await listeners.get(token)?.(fix)) ?? { ok: false, code: NO_ANSWER },
+  };
 }
 
 export function createMemoryAssets(): AssetStore {

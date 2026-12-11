@@ -1,4 +1,4 @@
-import { createBrowserGeolocation, createLocalIdbStores, createSupabaseAssets, createSupabaseRemote } from '@coffee/adapters';
+import { createBrowserGeolocation, createLocalIdbStores, createSupabaseAssets, createSupabasePhoneApproval, createSupabaseRemote } from '@coffee/adapters';
 import { createLedgerStore, startSync } from '@coffee/app';
 import { LedgerProvider, webPlatform } from '@coffee/ui';
 import { StrictMode } from 'react';
@@ -29,6 +29,7 @@ const store = createLedgerStore({
   assets: remote ? createSupabaseAssets(remote.client) : local.assets,
   push: remote ? (isNative() ? createNativePush() : createBrowserPush(config.vapidPublicKey)) : null,
   geolocation: createBrowserGeolocation(),
+  phoneApproval: remote ? createSupabasePhoneApproval(remote.client) : null,
 });
 void store
   .getState()

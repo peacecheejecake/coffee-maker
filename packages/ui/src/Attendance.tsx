@@ -3,6 +3,7 @@ import { CHECKIN_QR_PARAM, checkInBlocker, parseCheckInQr, type CheckInBlocker, 
 import type { Translate } from '@coffee/theme';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLedger, useStoreApi, useT, useUi } from './context';
+import { PhoneApprovalSheet } from './PhoneApproval';
 import { formatDistance, formatWorkDate } from './format';
 import { QrScannerSheet } from './QrScanner';
 
@@ -147,6 +148,9 @@ function placeLabel(t: Translate, place: PlaceStatus | null, supported: boolean)
   }
 }
 
+/** Phones and tablets locate themselves; approving from a phone is for PCs. */
+const isTouchDevice = () => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+
 /** The attendance-mode main action. Explains why it is unavailable instead of hiding. */
 export function CheckInButton() {
   const t = useT();
@@ -160,6 +164,7 @@ export function CheckInButton() {
   const qr = useLedger((s) => s.qrRequiredToday)();
   const announce = useCheckInToast(false);
   const [scanning, setScanning] = useState(false);
+  const [approving, setApproving] = useState(false);
   if (!me) return null;
 
   const blocker = checkInBlocker(ledger, me, today);
@@ -176,6 +181,10 @@ export function CheckInButton() {
     // Location refusals already show on the button; anything else (e.g. a check-in from another device) is news.
     if (!SHOWN_ON_BUTTON.includes(d.error.code)) toast(t(`error.${d.error.code}`), 'error');
   }
+
+  // A PC on wired LAN has no usable position (and often no camera for the QR): a phone can vouch for it instead.
+  const located = !api.supportsLocation || (place !== null && place.kind !== 'locating');
+  const canApprove = !!api.phoneApproval && !!workplace && blocker === null && !isTouchDevice() && (qr || (located && placeBlock !== null));
 
   const canRelocate = placeBlock !== null && api.supportsLocation && place?.kind !== 'locating';
   return (
@@ -199,6 +208,19 @@ export function CheckInButton() {
           📍
         </button>
       )}
+      {canApprove && (
+        <button type="button" className="cm-button cm-button-large cm-button-secondary" onClick={() => setApproving(true)}>
+          📱 {t('approve.action')}
+        </button>
+      )}
+      <PhoneApprovalSheet
+        open={approving}
+        onOpenChange={setApproving}
+        onApproved={(d) => {
+          setApproving(false);
+          announce(d);
+        }}
+      />
       {qr && <QrScannerSheet open={scanning} onOpenChange={setScanning} onCode={(code) => void checkIn(code)} />}
     </>
   );

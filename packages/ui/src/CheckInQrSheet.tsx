@@ -2,31 +2,7 @@ import { checkInLink } from '@coffee/core';
 import { useEffect, useMemo, useState } from 'react';
 import { useT, useUi } from './context';
 import { Sheet } from './primitives';
-
-/** Where the printed QR points. The native shell's own origin (capacitor://, https://localhost) means nothing to a phone camera. */
-const PUBLIC_ORIGIN = 'https://coffee-maker-wheat.vercel.app';
-const linkOrigin = () =>
-  typeof location !== 'undefined' && /^https?:$/.test(location.protocol) && location.hostname !== 'localhost'
-    ? location.origin
-    : PUBLIC_ORIGIN;
-
-type Modules = boolean[][];
-
-async function qrModules(text: string): Promise<Modules> {
-  const { default: qrcode } = await import('qrcode-generator');
-  const qr = qrcode(0, 'M');
-  qr.addData(text);
-  qr.make();
-  const n = qr.getModuleCount();
-  return Array.from({ length: n }, (_, r) => Array.from({ length: n }, (_, c) => qr.isDark(r, c)));
-}
-
-/** One SVG path of all dark modules: crisp at any print size. */
-function modulesPath(m: Modules): string {
-  let d = '';
-  m.forEach((row, r) => row.forEach((dark, c) => dark && (d += `M${c} ${r}h1v1h-1z`)));
-  return d;
-}
+import { linkOrigin, qrModules, QrSvg, type Modules } from './qrCode';
 
 /** A printable sheet: the QR with a quiet zone, the group name and what it is for. */
 async function renderQrPng(m: Modules, title: string, caption: string): Promise<Blob | null> {
@@ -90,18 +66,12 @@ export function CheckInQrSheet({ code, open, onOpenChange }: { code: string; ope
 
   const file = png ? new File([png.blob], 'checkin-qr.png', { type: 'image/png' }) : null;
   const canShare = !!file && platform.canShare({ files: [file] });
-  const n = modules?.length ?? 0;
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange} title={t('checkinQr.issuedTitle')} description={t('checkinQr.issuedHint')}>
       <div className="cm-stack">
         <div className="cm-qr-print">
-          {modules && (
-            <svg viewBox={`-4 -4 ${n + 8} ${n + 8}`} role="img" aria-label={t('checkinQr.printTitle')} shapeRendering="crispEdges">
-              <rect x={-4} y={-4} width={n + 8} height={n + 8} fill="#fff" />
-              <path d={modulesPath(modules)} fill="#000" />
-            </svg>
-          )}
+          {modules && <QrSvg modules={modules} label={t('checkinQr.printTitle')} />}
         </div>
         <div className="cm-row cm-wrap">
           {canShare && (

@@ -2,11 +2,12 @@
  * Integration tests against a running local Supabase (`pnpm supabase start`). They exercise the real
  * migration: RPC validation, RLS, Realtime. Skipped when SUPABASE_URL / SUPABASE_ANON_KEY are not set.
  */
-import { asGroupId, asPlayerId, type LedgerEvent } from '@coffee/core';
+import type { ApprovalAnswer } from '@coffee/app';
+import { approvalChannel, asGroupId, asPlayerId, newCheckInCode, type GeoFix, type LedgerEvent } from '@coffee/core';
 import { createClient } from '@supabase/supabase-js';
 import { describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
-import { createSupabaseAssets, createSupabaseRemote } from '../src';
+import { createSupabaseAssets, createSupabasePhoneApproval, createSupabaseRemote } from '../src';
 
 const URL = process.env.SUPABASE_URL;
 const ANON = process.env.SUPABASE_ANON_KEY;
@@ -335,5 +336,53 @@ describe.skipIf(!URL || !ANON)('supabase schema', () => {
     await other.joinGroup(inviteCode);
     await expect(anon.claimPlayer(groupId, pb)).rejects.toThrow(/player_taken/);
     await expect(other.claimPlayer(groupId, pb)).rejects.toThrow(/player_taken/);
+  });
+});
+
+describe.skipIf(!URL || !ANON)('phone approval over Realtime', () => {
+  const FIX = { lat: 37.5666, lng: 126.978, accuracyMeters: 12 };
+  const token = () => newCheckInCode((b) => crypto.getRandomValues(b));
+  const listening = (pc: ReturnType<typeof createSupabasePhoneApproval>, t: string, onFix: (f: GeoFix) => Promise<ApprovalAnswer>) =>
+    new Promise<() => void>((resolve) => {
+      const stop = pc.listen(t, onFix, (ready) => ready && resolve(stop));
+    });
+
+  it('carries the position to the PC and the answer back, without a session', async () => {
+    const t = token();
+    const seen: GeoFix[] = [];
+    const answers: ApprovalAnswer[] = [{ ok: false, code: 'OutsideWorkplace' }, { ok: true }];
+    const stop = await listening(createSupabasePhoneApproval(remote().client), t, async (f) => {
+      seen.push(f);
+      const answer = answers[seen.length - 1]!;
+      // Checking in closes the QR right away; the phone must still hear about it.
+      if (answer.ok) stop();
+      return answer;
+    });
+    const phone = createSupabasePhoneApproval(remote().client);
+    expect(await phone.send(t, FIX)).toEqual({ ok: false, code: 'OutsideWorkplace' });
+    expect(await phone.send(t, FIX)).toEqual({ ok: true });
+    expect(seen).toEqual([FIX, FIX]);
+  });
+
+  it('the relay only ever sees ciphertext', async () => {
+    const t = token();
+    const spy = remote().client;
+    const raw: unknown[] = [];
+    await new Promise<void>((resolve) => {
+      spy
+        .channel(approvalChannel(t))
+        .on('broadcast', { event: '*' }, (m) => raw.push(m))
+        .subscribe((s) => s === 'SUBSCRIBED' && resolve());
+    });
+    const stop = await listening(createSupabasePhoneApproval(remote().client), t, async () => ({ ok: true }));
+    expect(await createSupabasePhoneApproval(remote().client).send(t, FIX)).toEqual({ ok: true });
+    await expect.poll(() => raw.length).toBe(2);
+    expect(JSON.stringify(raw)).not.toMatch(/37\.5666|accuracyMeters|"ok"/);
+    expect(JSON.stringify(raw)).not.toContain(t);
+    stop();
+  });
+
+  it('says so when no PC is listening', async () => {
+    expect(await createSupabasePhoneApproval(remote().client, 1_500).send(token(), FIX)).toEqual({ ok: false, code: 'NoAnswer' });
   });
 });
