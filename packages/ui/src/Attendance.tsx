@@ -151,6 +151,23 @@ function placeLabel(t: Translate, place: PlaceStatus | null, supported: boolean)
 /** Phones and tablets locate themselves; approving from a phone is for PCs. */
 const isTouchDevice = () => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 
+/** How long a reading may take before the ways around it (try again, approve from a phone) are offered. */
+const SLOW_LOCATE_MS = 3_000;
+
+/** True once `waiting` has lasted a while. Browsers can leave a position request, or its permission prompt, open forever. */
+function useSlow(waiting: boolean): boolean {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (!waiting) return;
+    const timer = setTimeout(() => setSlow(true), SLOW_LOCATE_MS);
+    return () => {
+      clearTimeout(timer);
+      setSlow(false);
+    };
+  }, [waiting]);
+  return waiting && slow;
+}
+
 /** The attendance-mode main action. Explains why it is unavailable instead of hiding. */
 export function CheckInButton() {
   const t = useT();
@@ -165,6 +182,8 @@ export function CheckInButton() {
   const announce = useCheckInToast(false);
   const [scanning, setScanning] = useState(false);
   const [approving, setApproving] = useState(false);
+  const locating = api.supportsLocation && (place === null || place.kind === 'locating');
+  const slow = useSlow(locating);
   if (!me) return null;
 
   const blocker = checkInBlocker(ledger, me, today);
@@ -182,11 +201,17 @@ export function CheckInButton() {
     if (!SHOWN_ON_BUTTON.includes(d.error.code)) toast(t(`error.${d.error.code}`), 'error');
   }
 
-  // A PC on wired LAN has no usable position (and often no camera for the QR): a phone can vouch for it instead.
-  const located = !api.supportsLocation || (place !== null && place.kind !== 'locating');
-  const canApprove = !!api.phoneApproval && !!workplace && blocker === null && !isTouchDevice() && (qr || (located && placeBlock !== null));
+  /** A failed retry often ends on the very label it started from; the toast shows that it did run. */
+  async function relocate() {
+    const label = placeLabel(t, await api.getState().locate(), api.supportsLocation);
+    if (label) toast(label, 'error');
+  }
 
-  const canRelocate = placeBlock !== null && api.supportsLocation && place?.kind !== 'locating';
+  // A PC on wired LAN has no usable position (and often no camera for the QR): a phone can vouch for it instead.
+  const stuck = placeBlock !== null && (!locating || slow);
+  const canApprove = !!api.phoneApproval && !!workplace && blocker === null && !isTouchDevice() && (qr || stuck);
+
+  const canRelocate = stuck && api.supportsLocation;
   return (
     <>
       <button
@@ -203,7 +228,7 @@ export function CheckInButton() {
           className="cm-button cm-button-large cm-button-secondary cm-button-round"
           aria-label={t('checkin.relocate')}
           title={t('checkin.relocate')}
-          onClick={() => void api.getState().locate()}
+          onClick={() => void relocate()}
         >
           📍
         </button>
