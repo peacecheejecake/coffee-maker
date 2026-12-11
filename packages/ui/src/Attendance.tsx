@@ -151,21 +151,21 @@ function placeLabel(t: Translate, place: PlaceStatus | null, supported: boolean)
 /** Phones and tablets locate themselves; approving from a phone is for PCs. */
 const isTouchDevice = () => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 
-/** How long a reading may take before the ways around it (try again, approve from a phone) are offered. */
-const SLOW_LOCATE_MS = 3_000;
+/** A reading that takes longer than the browser's own limit (see the geolocation adapter) is not coming. */
+const GIVE_UP_LOCATING_MS = 15_000;
 
-/** True once `waiting` has lasted a while. Browsers can leave a position request, or its permission prompt, open forever. */
-function useSlow(waiting: boolean): boolean {
-  const [slow, setSlow] = useState(false);
+/** True once `waiting` has lasted too long. Browsers can leave a position request, or its permission prompt, open forever. */
+function useGaveUp(waiting: boolean): boolean {
+  const [gaveUp, setGaveUp] = useState(false);
   useEffect(() => {
     if (!waiting) return;
-    const timer = setTimeout(() => setSlow(true), SLOW_LOCATE_MS);
+    const timer = setTimeout(() => setGaveUp(true), GIVE_UP_LOCATING_MS);
     return () => {
       clearTimeout(timer);
-      setSlow(false);
+      setGaveUp(false);
     };
   }, [waiting]);
-  return waiting && slow;
+  return waiting && gaveUp;
 }
 
 /** The attendance-mode main action. Explains why it is unavailable instead of hiding. */
@@ -175,15 +175,17 @@ export function CheckInButton() {
   const api = useStoreApi();
   const ledger = useLedger((s) => s.ledger);
   const me = useLedger((s) => s.me);
-  const place = useLedger((s) => s.place);
+  const reading = useLedger((s) => s.place);
   const today = useLedger((s) => s.wallNow)().workDate;
   const workplace = useLedger((s) => s.workplaceToday)();
   const qr = useLedger((s) => s.qrRequiredToday)();
   const announce = useCheckInToast(false);
   const [scanning, setScanning] = useState(false);
   const [approving, setApproving] = useState(false);
-  const locating = api.supportsLocation && (place === null || place.kind === 'locating');
-  const slow = useSlow(locating);
+  const waiting = api.supportsLocation && (reading === null || reading.kind === 'locating');
+  const gaveUp = useGaveUp(waiting);
+  const locating = waiting && !gaveUp;
+  const place: PlaceStatus | null = gaveUp ? { kind: 'failed', reason: 'timeout', at: 0 } : reading;
   if (!me) return null;
 
   const blocker = checkInBlocker(ledger, me, today);
@@ -208,20 +210,26 @@ export function CheckInButton() {
   }
 
   // A PC on wired LAN has no usable position (and often no camera for the QR): a phone can vouch for it instead.
-  const stuck = placeBlock !== null && (!locating || slow);
-  const canApprove = !!api.phoneApproval && !!workplace && blocker === null && !isTouchDevice() && (qr || stuck);
+  const canApprove =
+    !!api.phoneApproval && !!workplace && blocker === null && !isTouchDevice() && !locating && (qr || placeBlock !== null);
+  // With no position at all the approval is the only way in, so it takes the place of the dead button and of the
+  // retry (the app keeps retrying by itself). A refused permission keeps its label: that one can be fixed.
+  const unknown = !api.supportsLocation || (place?.kind === 'failed' && place.reason !== 'denied');
+  const approveOnly = canApprove && unknown;
 
-  const canRelocate = stuck && api.supportsLocation;
+  const canRelocate = placeBlock !== null && !locating && api.supportsLocation && !approveOnly;
   return (
     <>
-      <button
-        type="button"
-        className="cm-button cm-button-primary cm-button-large"
-        disabled={disabledLabel !== null || placeBlock !== null}
-        onClick={() => (qr ? setScanning(true) : void checkIn())}
-      >
-        {qr ? '🔳' : '🕯'} {disabledLabel ?? placeBlock ?? t(qr ? 'checkin.scan' : 'checkin.action')}
-      </button>
+      {!approveOnly && (
+        <button
+          type="button"
+          className="cm-button cm-button-primary cm-button-large"
+          disabled={disabledLabel !== null || placeBlock !== null}
+          onClick={() => (qr ? setScanning(true) : void checkIn())}
+        >
+          {qr ? '🔳' : '🕯'} {disabledLabel ?? placeBlock ?? t(qr ? 'checkin.scan' : 'checkin.action')}
+        </button>
+      )}
       {canRelocate && (
         <button
           type="button"
@@ -234,7 +242,11 @@ export function CheckInButton() {
         </button>
       )}
       {canApprove && (
-        <button type="button" className="cm-button cm-button-large cm-button-secondary" onClick={() => setApproving(true)}>
+        <button
+          type="button"
+          className={`cm-button cm-button-large ${approveOnly ? 'cm-button-primary' : 'cm-button-secondary'}`}
+          onClick={() => setApproving(true)}
+        >
           📱 {t('approve.action')}
         </button>
       )}
