@@ -31,6 +31,8 @@ function qrClip(text: string): string {
 }
 
 test.use({
+  // New groups take the device's timezone, and the times below are Seoul's (CI runs in UTC).
+  timezoneId: 'Asia/Seoul',
   permissions: ['camera'],
   launchOptions: {
     args: [
