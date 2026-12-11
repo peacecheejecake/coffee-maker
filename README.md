@@ -135,6 +135,18 @@ node scripts/configure-app-links.mjs --domain <도메인> --team <Apple Team ID>
 
 `.well-known/` 연관 파일(웹 빌드에 포함), iOS Associated Domains, Android 검증 intent filter가 갱신됩니다.
 
+배포용 빌드(운영 서버에 연결, 결과물은 `dist-mobile/`, 빌드 번호는 커밋 수):
+
+```sh
+node scripts/release-mobile.mjs android       # 서명한 APK(직접 배포) + AAB(Google Play)
+node scripts/release-mobile.mjs ios           # App Store Connect용 .ipa
+node scripts/release-mobile.mjs ios --upload  # TestFlight로 업로드(App Store Connect에 앱 등록 필요)
+```
+
+Android 서명 키는 `~/.coffee-maker/android-release.jks`, 비밀번호는 macOS 키체인의 `coffee-maker-android-release`에 있습니다.
+**키를 잃으면 이미 설치된 APK를 업데이트할 수 없으니** 파일과 비밀번호를 따로 백업하세요.
+`google-services.json` 없이 만든 Android 앱에는 푸시 알림 설정이 보이지 않습니다.
+
 QA 빌드에서 특정 화면으로 바로 열려면 `VITE_NATIVE_START_PATH=/demo`로 웹을 빌드한 뒤 동기화합니다.
 딥링크: `coffeemaker://join/<초대코드>`, `coffeemaker://demo`.
 

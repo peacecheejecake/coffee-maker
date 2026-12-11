@@ -31,6 +31,7 @@ import { formatWorkDate } from './format';
 import { GroupSection } from './GroupSettings';
 import { SpectateForm, useMotionFeedback } from './Motions';
 import { ColorDot, ConfirmBox, Field, Segmented, Sheet, Stepper } from './primitives';
+import { inviteOrigin } from './qrCode';
 import { RELEASES } from './releases';
 import { WorkplaceSheet } from './WorkplaceSheet';
 
@@ -758,7 +759,7 @@ function InviteSection() {
     return () => clearTimeout(timer);
   }, [copied]);
   if (sync === 'local') return null;
-  const url = code ? `${location.origin}/join/${code}` : null;
+  const url = code ? `${inviteOrigin()}/join/${code}` : null;
   return (
     <section className="cm-section" aria-labelledby="invite-h">
       <h3 id="invite-h">{t('invite.title')}</h3>

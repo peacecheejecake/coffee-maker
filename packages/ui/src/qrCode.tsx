@@ -5,6 +5,9 @@ export const linkOrigin = () =>
     ? location.origin
     : PUBLIC_ORIGIN;
 
+/** Invite links: also right on a plain-http dev server, which other browsers on the machine can open. */
+export const inviteOrigin = () => (typeof location !== 'undefined' && location.protocol === 'http:' ? location.origin : linkOrigin());
+
 export type Modules = boolean[][];
 
 export async function qrModules(text: string): Promise<Modules> {
