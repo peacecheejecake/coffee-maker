@@ -29,7 +29,7 @@ afterEach(() => {
 });
 
 /** The PC of 지원 (solo attendance group), located by IP; adopted Fri 10-23, clock Mon 10-26 09:05. */
-async function pc({ workplace = OFFICE as Workplace | null, qr = false, position = BY_IP } = {}) {
+async function pc({ workplace = OFFICE as Workplace | null, qr = false, position = BY_IP as LocateResult } = {}) {
   const now = { at: Date.parse('2026-10-23T00:05:00Z') };
   let seq = 0;
   const relay = createMemoryPhoneApproval();
@@ -95,6 +95,34 @@ describe('on the PC', () => {
       expect(await relay.send(token, INSIDE.fix)).toEqual({ ok: false, code: 'NoAnswer' });
     }
     expect(checkedIn(store)).toBeUndefined();
+  });
+
+  it('is offered when the position is unknown, and trying again says so', async () => {
+    const { store } = await pc({ position: { ok: false, reason: 'unavailable' } });
+    renderPc(store);
+    expect(approveButton()).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: '위치 다시 확인' }));
+    // Once on the button, once in the toast.
+    expect(await screen.findAllByText(/위치를 알 수 없습니다/)).toHaveLength(2);
+  });
+
+  it('is offered when the browser never answers the position request', async () => {
+    const { store } = await pc();
+    vi.useFakeTimers();
+    try {
+      store.setState({ place: { kind: 'locating' } });
+      renderPc(store);
+      expect(screen.getByRole('button', { name: /위치 확인 중/ })).toBeTruthy();
+      expect(approveButton()).toBeNull();
+      act(() => void vi.advanceTimersByTime(3_000));
+      expect(approveButton()).toBeTruthy();
+      expect(screen.getByRole('button', { name: '위치 다시 확인' })).toBeTruthy();
+      // An answer inside the workplace leaves nothing to work around.
+      act(() => store.setState({ place: { kind: 'inside', distanceMeters: 5, accuracyMeters: 15, at: 0 } as never }));
+      expect(approveButton()).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('is offered only where it helps', async () => {
