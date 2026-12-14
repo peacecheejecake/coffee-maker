@@ -1,6 +1,6 @@
 import type { AssetStore, GroupSummary, PushResult, RemoteStatus, RemoteSync } from '@coffee/app';
 import { asGroupId, asPlayerId, upcast, type GroupId, type LedgerEvent, type RawEvent } from '@coffee/core';
-import { createClient, type SupabaseClient, type SupabaseClientOptions } from '@supabase/supabase-js';
+import { createClient, type SupabaseClient, type SupabaseClientOptions, type User } from '@supabase/supabase-js';
 
 interface EventRow {
   seq: number;
@@ -9,6 +9,8 @@ interface EventRow {
 }
 
 const PAGE = 1000;
+/** Start-up waits this long for an expired session to refresh; supabase-js itself retries for up to 30 s offline. */
+const REFRESH_WAIT_MS = 3_000;
 
 /** The stored body plus the server's ordering and clock, upgraded to the current schema. */
 const fromRow = (row: EventRow): LedgerEvent =>
@@ -45,6 +47,23 @@ export function createSupabaseRemote(
 ): RemoteSync & { client: SupabaseClient; completeAuthRedirect(callbackUrl: string): Promise<void> } {
   const client = createClient(url, anonKey, { ...options, auth: { flowType: 'pkce', ...options?.auth } });
 
+  /**
+   * Who is signed in according to this device. supabase-js reports no session while an expired access token cannot
+   * be refreshed (offline), but keeps it in storage and only removes it once the server has refused it.
+   */
+  const storedUser = async () => {
+    if (options?.auth?.persistSession === false) return null;
+    try {
+      const storage = options?.auth?.storage ?? globalThis.localStorage;
+      // The default key of supabase-js.
+      const key = options?.auth?.storageKey ?? `sb-${new URL(url).hostname.split('.')[0]}-auth-token`;
+      const session = JSON.parse((await storage.getItem(key)) ?? 'null') as { user?: User } | null;
+      return session?.user ?? null;
+    } catch {
+      return null; // no storage here, or nothing readable in it
+    }
+  };
+
   /** Native: open the provider page ourselves instead of letting supabase-js navigate the web view. */
   const leave = async (result: { data: { url: string | null }; error: { message: string } | null }, returnTo: string) => {
     if (result.error) throw new Error(result.error.message);
@@ -66,6 +85,8 @@ export function createSupabaseRemote(
     async ensureSession() {
       const { data } = await client.auth.getSession();
       if (data.session) return;
+      // Signing in anonymously now would overwrite an account that only needs the network back.
+      if (await storedUser()) throw new Error('Session could not be refreshed');
       check(await client.auth.signInAnonymously());
     },
 
@@ -190,7 +211,11 @@ export function createSupabaseRemote(
 
     async account() {
       // The stored session, not getUser(): this runs on start-up, possibly offline.
-      const user = (await client.auth.getSession()).data.session?.user;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const waited = new Promise<null>((resolve) => (timer = setTimeout(() => resolve(null), REFRESH_WAIT_MS)));
+      const fresh = await Promise.race([client.auth.getSession().then((r) => r.data.session), waited]);
+      clearTimeout(timer);
+      const user = fresh?.user ?? (await storedUser());
       if (!user) return null;
       return { id: user.id, anonymous: user.is_anonymous ?? false, ...(user.email && { email: user.email }) };
     },
