@@ -9,6 +9,10 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    date: '2026-12-14',
+    notes: ['인터넷이 안 되는 곳에서 앱을 켜도 로그인이 풀린 것처럼 보이지 않습니다.'],
+  },
+  {
     date: '2026-12-11',
     notes: [
       '폰으로 승인: 유선랜 PC처럼 위치를 정확히 알 수 없는 컴퓨터에서도 출두 체크를 할 수 있습니다. PC에 뜬 QR을 휴대폰 카메라로 찍으면 휴대폰의 위치로 대신 확인합니다.',
