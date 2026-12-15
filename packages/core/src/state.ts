@@ -1,4 +1,4 @@
-import type { GroupMode, LateChanges, Motion, RedeemOrder, StampQuality, Vote } from './events';
+import type { GroupMode, LateChanges, Motion, StampQuality, Vote } from './events';
 import type { EventId, PlayerId } from './ids';
 import type { Player } from './player';
 import type { Ruleset, WaivePolicy } from './ruleset';
@@ -94,7 +94,6 @@ export interface Redemption {
   /** Cups actually removed (may be fewer than requested after concurrent edits). */
   cupIds: string[];
   recipients: PlayerId[];
-  order: RedeemOrder;
   stampQuality: StampQuality;
   evidence?: { assetId: string };
   acknowledgedBy: PlayerId[];

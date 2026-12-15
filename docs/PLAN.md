@@ -95,7 +95,7 @@ evolve(state, event) => state
   - 투표 유효성(투표권자 여부, 중복, 기한 `at > expiresAt`, 종료된 안건)은 evolve에서도 재검사해 **무효 표는 무시** → 동기화로 뒤늦게 온 표에도 안전
   - 같은 대상에 열린 심의가 이미 있으면 뒤의 발의는 무시
   - `expired`는 `now`가 필요하므로 projection이 아니라 selector(`proposalStatus(p, now)`)에서 판정
-- `CupsRedeemed`: `order`에 따라 위/아래부터 `count`개 제거, 부족하면 남은 만큼만(클램프) + `overpaid` 기록
+- `CupsRedeemed`: 근무일이 오래된 잔부터 `count`개 제거(ADR 0007), 부족하면 남은 만큼만(클램프) + `overpaid` 기록
 - `RulesetChanged`: `rulesetHistory`에 `effectiveFrom`과 함께 push. `rulesetAt(date)`는 이진 탐색
 - 정정 시 재계산은 **원래 `workDate`에 유효했던 규정** 사용 (`decide`에서 계산해 `resultingCups`로 저장 → evolve는 계산하지 않음 = 재현성)
 - `evolve`는 순수 + 불변. 성능용으로 내부는 구조적 공유(배열 복사 최소화)
@@ -107,7 +107,7 @@ evolve(state, event) => state
 - **판정 테이블 테스트**: 위 경계값 + 구간 경계(15/16분) + override
 - **시나리오 테스트** (`given(events).when(cmd).then(events | error)` 헬퍼):
   1. 청구 → 정정(잔 수 증가) → 정정(감소) → 정정으로 0잔 시도 → `CorrectionToZero`
-  2. 3잔 누적 → 1잔 상환(LIFO) → 묵은 업보부터 1잔 상환
+  2. 3잔 누적 → 2잔 상환 → 묵은 업보부터 빠짐
   3. 대납: payer ≠ debtor
   4. 규정 변경 후 이전 날짜 정정 시 구 규정 적용 (비소급)
   5. 상환 후 원본 탕감 가결 → overpaid
@@ -471,7 +471,7 @@ LateRecorded(cups: n) →
 
 ### 작업 목록
 - [x] 도메인 보강: `RedemptionReverted`(undo용) 이벤트 추가 (+ M0 테스트 확장)
-- [x] `RedeemFlow` 스텝퍼: ① 창구 입장(카메라 → 책상) ② 내역(잔 수 스테퍼, 수령인 칩 다중 선택 + [전원], 대납자 선택, 묵은 업보부터 토글, 사진) ③ 날인 ④ 결과
+- [x] `RedeemFlow` 스텝퍼: ① 창구 입장(카메라 → 책상) ② 내역(잔 수 스테퍼, 수령인 칩 다중 선택 + [전원], 대납자 선택, 사진) ③ 날인 ④ 결과
 - [x] `StampPad` 인터랙션 + 품질 판정
 - [x] 인영(印影) 생성: Canvas2D로 "完納" 인장 텍스처 생성(노이즈·번짐 파라미터 = 품질) → 명세서 종이 메쉬에 데칼
 - [x] 연출: `Ascend`(컵 발광 → 상승 → 수령인 받침대로 베지어), `CoasterStack`, `FanOut`(전원), `GoldBridge`(대납, TubeGeometry + 흐르는 셰이더), `Inspect`(돋보기)

@@ -81,7 +81,7 @@
 | 30일+ | 반투명 유령 컵, 작은 원혼이 주위를 맴돎 |
 | 100일+ | 묘비 모양 라벨 "R.I.P. ☕" |
 
-상환은 LIFO(위부터)가 기본이지만, 상환 창구에서 **"묵은 업보부터 갚기"** 옵션을 주면 맨 아래 유령 컵이 빠지고 위 컵들이 쿵 내려앉는 연출을 쓸 수 있다.
+상환은 언제나 묵은 업보(근무일이 가장 오래된 잔)부터다. 아래쪽 유령 컵이 빠지고 위 컵들이 내려앉는다. ([ADR 0007](adr/0007-redeem-oldest-first.md))
 
 ---
 
@@ -249,7 +249,7 @@
 
 ```
 ① 상환 창구 입장  ─ 카메라가 저승사자 책상으로 이동, 저승사자가 안경 고쳐 씀
-② 상환 내역 작성  ─ 몇 잔 / 누구에게(수령인 다중 선택) / 묵은 업보부터? / (선택) 증빙 사진
+② 상환 내역 작성  ─ 몇 잔 / 누구에게(수령인 다중 선택) / (선택) 증빙 사진
 ③ 완납 도장 날인  ─ 손맛 인터랙션 (3.2)
 ④ 영혼 승천       ─ 탑의 컵들이 빛나며 떠올라 수령인 받침대로 날아감
 ⑤ 신용등급 갱신   ─ 등급 카드가 뒤집히며 변경 (B → A), 칭호 팝업
@@ -432,7 +432,7 @@ type LedgerEvent = EventBase & (
       payerId: PlayerId;                   // 실제 산 사람 (대납이면 다름)
       count: number;
       recipients: PlayerId[];              // 수령인 (전원 가능)
-      order: 'newest' | 'oldest';          // LIFO / 묵은 업보부터
+      order: 'newest' | 'oldest';          // 항상 'oldest'. 'newest'는 예전 이벤트에만 있고 무시된다 (ADR 0007)
       stampQuality: 'clean' | 'faint' | 'smudged';
       evidence?: { assetId: string } }
   | { type: 'RedemptionAcknowledged'; redemptionId: EventId; by: PlayerId }
