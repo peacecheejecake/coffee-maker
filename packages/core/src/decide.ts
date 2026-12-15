@@ -7,7 +7,6 @@ import {
   type Motion,
   type LateChanges,
   type LedgerEvent,
-  type RedeemOrder,
   type StampQuality,
   type Vote,
 } from './events';
@@ -75,7 +74,6 @@ export type Command =
       payerId?: PlayerId;
       count: number;
       recipients: PlayerId[];
-      order?: RedeemOrder;
       stampQuality: StampQuality;
       evidence?: { assetId: string };
     }
@@ -440,7 +438,7 @@ function redeem(s: LedgerState, cmd: Cmd<'Redeem'>, ctx: DecideContext, make: Ma
       payerId,
       count: cmd.count,
       recipients,
-      order: cmd.order ?? 'newest',
+      order: 'oldest',
       stampQuality: cmd.stampQuality,
       ...(cmd.evidence && { evidence: cmd.evidence }),
     }),

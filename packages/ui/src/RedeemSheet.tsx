@@ -1,10 +1,10 @@
-import { activePlayers, motionVoters, outstanding, playerStats, type PlayerId, type RedeemOrder, type StampQuality } from '@coffee/core';
+import { activePlayers, motionVoters, outstanding, playerStats, type PlayerId, type StampQuality } from '@coffee/core';
 import { useEffect, useMemo, useState } from 'react';
 import { CertificateDialog } from './Certificate';
 import { useCommand, useLedger, useStoreApi, useT, useUi } from './context';
 import { compressImage } from './image';
 import { useMotionFeedback } from './Motions';
-import { ColorDot, Field, Segmented, Sheet, Stepper } from './primitives';
+import { ColorDot, Field, Sheet, Stepper } from './primitives';
 import { StampPad } from './StampPad';
 
 const CERTIFICATE_DELAY_MS = 3_200;
@@ -56,7 +56,6 @@ function RedeemFlow({ onDone }: { onDone: (paidOff: PlayerId | null) => void }) 
     me && debtorId
       ? motionVoters(ledger, me, { kind: 'redeem', debtorId, recipients, stampQuality: 'clean' }).length
       : 0;
-  const [order, setOrder] = useState<RedeemOrder>('newest');
   const [photo, setPhoto] = useState<Blob | null>(null);
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
   const [step, setStep] = useState<'form' | 'stamp'>('form');
@@ -92,7 +91,7 @@ function RedeemFlow({ onDone }: { onDone: (paidOff: PlayerId | null) => void }) 
             type: 'ProposeMotion',
             motion: { kind: 'redeem', debtorId: debtorId!, recipients, stampQuality, ...(evidence && { evidence }) },
           }
-        : { type: 'Redeem', debtorId: debtorId!, count, recipients, order, stampQuality, ...(evidence && { evidence }) },
+        : { type: 'Redeem', debtorId: debtorId!, count, recipients, stampQuality, ...(evidence && { evidence }) },
     );
     setBusy(false);
     if (!d.ok) return;
@@ -169,20 +168,6 @@ function RedeemFlow({ onDone }: { onDone: (paidOff: PlayerId | null) => void }) 
           </button>
         ))}
       </fieldset>
-
-      {!byMotion && owed > count && (
-        <Field label={t('redeem.order')}>
-          <Segmented<RedeemOrder>
-            label={t('redeem.order')}
-            value={order}
-            options={[
-              { value: 'newest', label: t('redeem.order.newest') },
-              { value: 'oldest', label: t('redeem.order.oldest') },
-            ]}
-            onChange={setOrder}
-          />
-        </Field>
-      )}
 
       <p className="cm-muted">
         {t('redeem.payer', { name: nameOf(byMotion ? debtorId : me) })}

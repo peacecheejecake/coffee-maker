@@ -53,7 +53,7 @@ const op = fc.oneof(
   { weight: 2, arbitrary: fc.record({ k: fc.constant('propose' as const), actor: pick, rec: pick }) },
   { weight: 5, arbitrary: fc.record({ k: fc.constant('vote' as const), actor: pick, prop: pick, approve: fc.integer({ min: 0, max: 9 }).map((n) => n < 8) }) },
   { weight: 1, arbitrary: fc.record({ k: fc.constant('withdraw' as const), actor: pick, prop: pick }) },
-  { weight: 4, arbitrary: fc.record({ k: fc.constant('redeem' as const), actor: pick, player: pick, count: pick, oldest: fc.boolean(), to: fc.subarray([0, 1, 2, 3], { minLength: 1 }) }) },
+  { weight: 4, arbitrary: fc.record({ k: fc.constant('redeem' as const), actor: pick, player: pick, count: pick, to: fc.subarray([0, 1, 2, 3], { minLength: 1 }) }) },
   { weight: 1, arbitrary: fc.record({ k: fc.constant('time' as const), minutes: fc.integer({ min: 1, max: 60 * 30 }) }) },
   { weight: 2, arbitrary: fc.record({ k: fc.constant('revert' as const), actor: pick, red: pick }) },
 );type Op = typeof op extends fc.Arbitrary<infer T> ? T : never;
@@ -122,7 +122,6 @@ function toCommand(s: LedgerState, o: Op): { actor: PlayerId; cmd: Command } | u
           debtorId,
           count: 1 + (o.count % s.towers[debtorId]!.cups.length),
           recipients: o.to.map((i) => PLAYERS[i]!),
-          order: o.oldest ? 'oldest' : 'newest',
           stampQuality: 'clean',
         },
       };

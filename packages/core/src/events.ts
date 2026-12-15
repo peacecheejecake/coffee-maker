@@ -20,6 +20,7 @@ export interface EventMeta {
 }
 
 export type StampQuality = 'clean' | 'faint' | 'smudged';
+/** Payments always take the oldest cups; 'newest' only appears in events stored before that (ADR 0007). */
 export type RedeemOrder = 'newest' | 'oldest';
 export type Vote = 'approve' | 'reject';
 

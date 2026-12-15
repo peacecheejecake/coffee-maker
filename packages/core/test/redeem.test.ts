@@ -1,23 +1,43 @@
 import { describe, expect, it } from 'vitest';
-import { asEventId, awaitingReceipt, distribute, overpaid, playerStats, ranking, redemptionsOf } from '../src';
+import { asEventId, awaitingReceipt, distribute, overpaid, playerStats, project, ranking, redemptionsOf } from '../src';
 import { A, B, C, D, createLedger } from './harness';
 
 describe('scenario 2 — redemption order', () => {
-  it('newest first by default, oldest first on request', () => {
+  it('always pays the oldest cups first', () => {
     const l = createLedger();
     l.join(A, B, C);
     const r1 = l.late(B, '09:10', { workDate: '2026-10-01' });
     const r2 = l.late(B, '09:10', { workDate: '2026-10-02' });
     const r3 = l.late(B, '09:10', { workDate: '2026-10-03' });
 
+    l.run(B, { type: 'Redeem', debtorId: B, count: 2, recipients: [C], stampQuality: 'clean' });
+    expect(l.state.towers[B]?.cups.map((c) => c.sourceId)).toEqual([r3]);
+    expect(l.state.towers[C]?.received.map((g) => g.cupId)).toEqual([`${r1}#1`, `${r2}#1`]);
+  });
+
+  it('goes by work day, not by when the record was entered', () => {
+    const l = createLedger();
+    l.join(A, B, C);
+    const recent = l.late(B, '09:10', { workDate: '2026-10-20' });
+    const backdated = l.late(B, '09:10', { workDate: '2026-10-01' });
+
     l.run(B, { type: 'Redeem', debtorId: B, count: 1, recipients: [C], stampQuality: 'clean' });
-    expect(l.state.towers[B]?.cups.map((c) => c.sourceId)).toEqual([r1, r2]);
+    expect(l.state.lates[backdated]?.redeemed).toBe(1);
+    expect(l.state.towers[B]?.cups.map((c) => c.sourceId)).toEqual([recent]);
+  });
 
-    l.run(B, { type: 'Redeem', debtorId: B, count: 1, recipients: [C], order: 'oldest', stampQuality: 'faint' });
-    expect(l.state.towers[B]?.cups.map((c) => c.sourceId)).toEqual([r2]);
+  it("applies to payments already stored as 'newest'", () => {
+    const l = createLedger();
+    l.join(A, B, C);
+    const r1 = l.late(B, '09:10', { workDate: '2026-10-01' });
+    const r2 = l.late(B, '09:10', { workDate: '2026-10-02' });
+    l.run(B, { type: 'Redeem', debtorId: B, count: 1, recipients: [C], stampQuality: 'clean' });
 
-    expect(l.state.lates[r3]?.redeemed).toBe(1);
-    expect(l.state.towers[C]?.received.map((g) => g.cupId)).toEqual([`${r3}#1`, `${r1}#1`]);
+    const stored = l.events.map((e) => (e.type === 'CupsRedeemed' ? { ...e, order: 'newest' as const } : e));
+    const state = project(stored);
+    expect(state).toEqual(l.state);
+    expect(state.lates[r1]?.redeemed).toBe(1);
+    expect(state.towers[B]?.cups.map((c) => c.sourceId)).toEqual([r2]);
   });
 });
 
@@ -115,7 +135,7 @@ describe('redeem validation', () => {
     const l = createLedger();
     l.join(A, B);
     l.late(B);
-    const [e] = l.run(B, {
+    l.run(B, {
       type: 'Redeem',
       debtorId: B,
       count: 1,
@@ -124,7 +144,6 @@ describe('redeem validation', () => {
       evidence: { assetId: 'img1' },
     });
     expect(redemptionsOf(l.state, B)[0]?.evidence).toEqual({ assetId: 'img1' });
-    expect(l.state.redemptions[e!.id]?.order).toBe('newest');
   });
 });
 
@@ -186,7 +205,7 @@ describe('reverting a redemption', () => {
     const r1 = l.late(B, '09:10', { workDate: '2026-10-20', cups: 2 });
     const r2 = l.late(B, '09:10', { workDate: '2026-10-21' });
     const before = l.state.towers[B]!.cups.map((c) => c.id);
-    const [red] = l.run(B, { type: 'Redeem', debtorId: B, count: 2, recipients: [A, C], order: 'oldest', stampQuality: 'clean' });
+    const [red] = l.run(B, { type: 'Redeem', debtorId: B, count: 2, recipients: [A, C], stampQuality: 'clean' });
     expect(l.cups(B)).toBe(1);
     expect(awaitingReceipt(l.state, A)).toHaveLength(1);
 

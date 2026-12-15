@@ -326,7 +326,8 @@ function onCupsRedeemed(s: LedgerState, e: EventOf<'CupsRedeemed'>, viaMotion = 
 
   const tower = getTower(s, e.debtorId);
   const take = Math.min(e.count, tower.cups.length);
-  const taken = e.order === 'newest' ? tower.cups.slice(tower.cups.length - take).reverse() : tower.cups.slice(0, take);
+  // Always the oldest debt first, whatever `e.order` says, so payments stored as 'newest' replay the same way.
+  const taken = oldestFirst(tower.cups).slice(0, take);
   const takenIds = new Set(taken.map((c) => c.id));
 
   let next = putTower(s, { ...tower, cups: tower.cups.filter((c) => !takenIds.has(c.id)) });
@@ -368,7 +369,6 @@ function onCupsRedeemed(s: LedgerState, e: EventOf<'CupsRedeemed'>, viaMotion = 
         requested: e.count,
         cupIds: taken.map((c) => c.id),
         recipients: e.recipients,
-        order: e.order,
         stampQuality: e.stampQuality,
         ...(e.evidence && { evidence: e.evidence }),
         acknowledgedBy: [],
@@ -791,6 +791,10 @@ const putProposal = (s: LedgerState, p: WaiveProposal): LedgerState => ({
 function newCups(sourceId: EventId, firstN: number, count: number, issuedOn: WorkDate): Cup[] {
   return Array.from({ length: count }, (_, i) => ({ id: `${sourceId}#${firstN + i}`, sourceId, issuedOn }));
 }
+
+/** By the work day the cup was earned on (records may be entered late); same day keeps issue order. */
+const oldestFirst = (cups: readonly Cup[]): Cup[] =>
+  [...cups].sort((a, b) => (a.issuedOn < b.issuedOn ? -1 : a.issuedOn > b.issuedOn ? 1 : 0));
 
 /** Removes up to `max` cups belonging to `sourceId`, starting from the top of the tower. */
 function removeCupsOfSource(tower: Tower, sourceId: EventId, max: number): Tower {
