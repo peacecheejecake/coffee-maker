@@ -25,6 +25,8 @@ export interface FramingOptions {
 export interface Framing {
   position: Vec3;
   target: Vec3;
+  /** The bounds actually framed: the input, or its lower part when `maxHeightFactor` cut it. */
+  framed: Bounds;
 }
 
 export const unionBounds = (a: Bounds, b: Bounds): Bounds => ({
@@ -61,6 +63,7 @@ export function frameBounds(input: Bounds, o: FramingOptions): Framing {
     }
   }
   return {
+    framed: bounds,
     target,
     position: [target[0] + back[0] * distance, target[1] + back[1] * distance, target[2] + back[2] * distance],
   };

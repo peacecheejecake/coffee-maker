@@ -2,11 +2,8 @@ import { useEffect, type RefObject } from 'react';
 import type { CameraHandle } from './CameraRig';
 import { DRAG_THRESHOLD } from './orbit';
 
-/** Radians per pixel dragged. */
-const ORBIT_SPEED = 0.006;
-
 /**
- * Mouse/touch camera input on `element`: one-pointer drag orbits, a two-finger pinch or the wheel zooms.
+ * Mouse/touch camera input on `element`: one-pointer drag orbits and travels up/down tall towers, a two-finger pinch or the wheel zooms.
  * A press only becomes a drag past DRAG_THRESHOLD pixels; `onDrag` fires once then, so the caller can
  * swallow the click that follows (taps on towers keep working).
  */
@@ -53,7 +50,7 @@ export function useOrbitInput(element: RefObject<HTMLElement | null>, camera: Re
           onDrag();
         }
       } else if (dragging) {
-        camera.current?.orbitBy(-dx * ORBIT_SPEED, dy * ORBIT_SPEED);
+        camera.current?.dragBy(dx, dy);
       }
     };
     const up = (e: PointerEvent) => {

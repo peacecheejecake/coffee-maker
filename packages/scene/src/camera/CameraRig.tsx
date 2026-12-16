@@ -2,14 +2,14 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useImperativeHandle, useMemo, useRef, type Ref } from 'react';
 import { Vector3, type PerspectiveCamera } from 'three';
 import { frameBounds, type Bounds } from '../layout/framing';
-import { clampView, DEFAULT_VIEW, orbitPosition, type UserView } from './orbit';
+import { clampLift, clampView, DEFAULT_VIEW, dragVertical, liftRange, orbitPosition, type UserView } from './orbit';
 
 /** Lets the page orbit and zoom the camera (drag, wheel, buttons) on top of the automatic framing. */
 export interface CameraHandle {
   /** Multiplies the distance (> 1 zooms out). */
   zoomBy(factor: number): void;
-  /** Turns the view by the given radians (yaw around the vertical axis, pitch up/down). */
-  orbitBy(yaw: number, pitch: number): void;
+  /** Pointer drag in pixels: sideways orbits; vertically travels along towers taller than the view, then tilts. */
+  dragBy(dx: number, dy: number): void;
 }
 
 interface CameraRigProps {
@@ -23,6 +23,9 @@ interface CameraRigProps {
   stiffness?: number;
   handle?: Ref<CameraHandle>;
 }
+
+/** Radians per pixel dragged. */
+const ORBIT_SPEED = 0.006;
 
 /** Smoothing rate for the user's own orbit/zoom: quick enough to feel attached to the pointer. */
 const USER_STIFFNESS = 14;
@@ -44,7 +47,7 @@ export function CameraRig({ bounds, pitch = 14, margin = 0.08, maxHeightFactor, 
       ...(maxHeightFactor !== undefined && { maxHeightFactor }),
     });
     const target = new Vector3(...f.target);
-    return { target, distance: new Vector3(...f.position).distanceTo(target) };
+    return { target, framed: f.framed, distance: new Vector3(...f.position).distanceTo(target) };
   }, [bounds, camera.fov, size.width, size.height, pitch, margin, maxHeightFactor]);
 
   // Where the camera is now (smoothed towards `goal` and `view`).
@@ -58,17 +61,24 @@ export function CameraRig({ bounds, pitch = 14, margin = 0.08, maxHeightFactor, 
         view.current = clampView({ ...view.current, zoom: view.current.zoom * factor }, elevation);
         invalidate();
       },
-      orbitBy: (yaw, dPitch) => {
-        view.current = clampView({ ...view.current, yaw: view.current.yaw + yaw, pitch: view.current.pitch + dPitch }, elevation);
+      dragBy: (dx, dy) => {
+        const v = view.current;
+        // World height of one pixel at the target, so the towers follow the finger.
+        const visible = 2 * goal.distance * v.zoom * Math.tan((camera.fov * Math.PI) / 360);
+        const dragged = dragVertical(v, dy, liftRange(bounds, goal.framed, v.zoom), visible / Math.max(1, size.height), ORBIT_SPEED);
+        view.current = clampView({ ...dragged, yaw: v.yaw - dx * ORBIT_SPEED }, elevation);
         invalidate();
       },
     }),
-    [elevation, invalidate],
+    [elevation, invalidate, goal, bounds, camera, size.height],
   );
+
+  /** Where the user's lift may actually go with the current framing and zoom. */
+  const liftGoal = () => clampLift(view.current.lift, liftRange(bounds, goal.framed, view.current.zoom));
 
   const place = () => {
     const c = current.current!;
-    const t = c.target;
+    const t = new Vector3(c.target.x, c.target.y + c.view.lift, c.target.z);
     camera.position.set(...orbitPosition([t.x, t.y, t.z], c.distance * c.view.zoom, elevation + c.view.pitch, c.view.yaw));
     camera.lookAt(t);
   };
@@ -76,7 +86,7 @@ export function CameraRig({ bounds, pitch = 14, margin = 0.08, maxHeightFactor, 
   useEffect(() => {
     if (!current.current) {
       // First framing: jump instead of flying in from the default camera position.
-      current.current = { target: goal.target.clone(), distance: goal.distance, view: { ...view.current } };
+      current.current = { target: goal.target.clone(), distance: goal.distance, view: { ...view.current, lift: liftGoal() } };
       place();
     }
     invalidate();
@@ -90,12 +100,16 @@ export function CameraRig({ bounds, pitch = 14, margin = 0.08, maxHeightFactor, 
     const k = 1 - Math.exp(-dt * stiffness);
     const ku = 1 - Math.exp(-dt * USER_STIFFNESS);
     const v = view.current;
+    const lift = liftGoal();
+    // While the framing itself moves (focus changes), lift keeps its pace so the camera does not dip first.
+    const reframing = c.target.distanceToSquared(goal.target) > 1e-2 || Math.abs(c.distance - goal.distance) > 1e-1;
     c.target.lerp(goal.target, k);
     c.distance += (goal.distance - c.distance) * k;
     c.view = {
       yaw: c.view.yaw + (v.yaw - c.view.yaw) * ku,
       pitch: c.view.pitch + (v.pitch - c.view.pitch) * ku,
       zoom: c.view.zoom + (v.zoom - c.view.zoom) * ku,
+      lift: c.view.lift + (lift - c.view.lift) * (reframing ? k : ku),
     };
     place();
     const moving =
@@ -103,7 +117,8 @@ export function CameraRig({ bounds, pitch = 14, margin = 0.08, maxHeightFactor, 
       Math.abs(c.distance - goal.distance) > 1e-3 ||
       Math.abs(c.view.yaw - v.yaw) > 1e-4 ||
       Math.abs(c.view.pitch - v.pitch) > 1e-4 ||
-      Math.abs(c.view.zoom - v.zoom) > 1e-4;
+      Math.abs(c.view.zoom - v.zoom) > 1e-4 ||
+      Math.abs(c.view.lift - lift) > 1e-3;
     if (moving) invalidate();
   });
 
