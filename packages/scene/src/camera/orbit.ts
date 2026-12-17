@@ -1,6 +1,9 @@
 import type { Bounds, Vec3 } from '../layout/framing';
 
-/** The user's adjustments on top of the automatic framing: drag to orbit and travel up the towers, wheel / pinch / buttons to zoom. */
+/**
+ * The user's adjustments on top of the automatic framing. Mouse: drag to orbit and travel up the towers,
+ * wheel / buttons to zoom. Touch: one finger orbits, two fingers pinch-zoom and move, double tap zooms.
+ */
 export interface UserView {
   /** Radians around the vertical axis through the framed target (0 = straight on). */
   yaw: number;
@@ -10,9 +13,11 @@ export interface UserView {
   zoom: number;
   /** World units the view is raised above the framed target, before `liftRange` limits it. */
   lift: number;
+  /** World x/z offset of the target from the framed target (two-finger move), before `clampPan` limits it. */
+  pan: [number, number];
 }
 
-export const DEFAULT_VIEW: UserView = { yaw: 0, pitch: 0, zoom: 1, lift: 0 };
+export const DEFAULT_VIEW: UserView = { yaw: 0, pitch: 0, zoom: 1, lift: 0, pan: [0, 0] };
 export const ZOOM_MIN = 0.35;
 export const ZOOM_MAX = 2.5;
 /** Absolute camera elevation limits: never under the floor, never straight down. */
@@ -57,6 +62,34 @@ export function liftRange(full: Bounds, framed: Bounds, zoom: number): LiftRange
 }
 
 export const clampLift = (lift: number, range: LiftRange) => Math.min(range.max, Math.max(range.min, lift));
+
+/** Keeps the moved target over the floor area of `bounds`, so the scene can never be pushed out of sight. */
+export function clampPan(pan: readonly [number, number], bounds: Bounds, target: Vec3): [number, number] {
+  const clamp = (v: number, i: 0 | 2) => Math.min(bounds.max[i] - target[i], Math.max(bounds.min[i] - target[i], v));
+  return [clamp(pan[0], 0), clamp(pan[1], 2)];
+}
+
+/** World x/z direction that moves the target to the right on screen when the camera is turned by `yaw`. */
+export const screenRight = (yaw: number): [number, number] => [Math.cos(yaw), -Math.sin(yaw)];
+
+/**
+ * Zooms by `factor` around a point `ox`, `oy` pixels from the screen centre (right / down positive),
+ * so that what is under the fingers stays there. `unitsPerPixel` is at the current zoom.
+ */
+export function zoomAround(view: UserView, factor: number, ox: number, oy: number, unitsPerPixel: number): UserView {
+  const zoom = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, view.zoom * factor));
+  const keep = 1 - zoom / view.zoom;
+  const [rx, rz] = screenRight(view.yaw);
+  const side = ox * unitsPerPixel * keep;
+  return { ...view, zoom, lift: view.lift - oy * unitsPerPixel * keep, pan: [view.pan[0] + rx * side, view.pan[1] + rz * side] };
+}
+
+/** Two-finger move by `dx`, `dy` pixels: the scene follows the fingers (sideways pans, vertically travels the towers). */
+export function panView(view: UserView, dx: number, dy: number, unitsPerPixel: number): UserView {
+  const [rx, rz] = screenRight(view.yaw);
+  const side = -dx * unitsPerPixel;
+  return { ...view, lift: view.lift + dy * unitsPerPixel, pan: [view.pan[0] + rx * side, view.pan[1] + rz * side] };
+}
 
 /**
  * Applies a vertical drag (`dy` pixels, positive = pulling the scene down). It first undoes a tilt the

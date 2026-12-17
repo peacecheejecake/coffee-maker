@@ -2,10 +2,16 @@ import { useEffect, type RefObject } from 'react';
 import type { CameraHandle } from './CameraRig';
 import { DRAG_THRESHOLD } from './orbit';
 
+/** Most time (ms) and distance (px) between the two taps of a double tap. */
+const DOUBLE_TAP_MS = 300;
+const DOUBLE_TAP_PX = 30;
+
 /**
- * Mouse/touch camera input on `element`: one-pointer drag orbits and travels up/down tall towers, a two-finger pinch or the wheel zooms.
+ * Mouse/touch camera input on `element`.
+ * Mouse: drag orbits and travels up/down tall towers, the wheel zooms.
+ * Touch: one finger orbits, two fingers pinch-zoom and move the scene, a double tap zooms in or back out.
  * A press only becomes a drag past DRAG_THRESHOLD pixels; `onDrag` fires once then, so the caller can
- * swallow the click that follows (taps on towers keep working).
+ * swallow the click that follows (taps on towers keep working). A double tap swallows its second click too.
  */
 export function useOrbitInput(element: RefObject<HTMLElement | null>, camera: RefObject<CameraHandle | null>, onDrag: () => void) {
   useEffect(() => {
@@ -14,20 +20,41 @@ export function useOrbitInput(element: RefObject<HTMLElement | null>, camera: Re
     const pointers = new Map<number, { x: number; y: number }>();
     let start: { x: number; y: number } | null = null;
     let dragging = false;
+    /** Whether the gesture since the first finger went down ever had two fingers (then it is no tap). */
+    let multi = false;
     let pinch = 0;
+    let mid: { x: number; y: number } | null = null;
+    let lastTap: { t: number; x: number; y: number } | null = null;
 
-    const spread = () => {
+    const pair = () => {
       const [a, b] = [...pointers.values()];
-      return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0;
+      return a && b ? { spread: Math.hypot(a.x - b.x, a.y - b.y), mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } } : null;
     };
+    const resetPair = () => {
+      const p = pair();
+      pinch = p?.spread ?? 0;
+      mid = p?.mid ?? null;
+    };
+    const startDrag = () => {
+      if (dragging) return;
+      dragging = true;
+      onDrag();
+    };
+    /** Pixels from the centre of the element. */
+    const fromCentre = (x: number, y: number) => {
+      const box = el.getBoundingClientRect();
+      return { ox: x - (box.left + box.width / 2), oy: y - (box.top + box.height / 2) };
+    };
+
     const down = (e: PointerEvent) => {
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (pointers.size === 1) {
         start = { x: e.clientX, y: e.clientY };
         dragging = false;
-      }
-      pinch = spread();
+        multi = false;
+      } else multi = true;
+      resetPair();
     };
     // On window: a drag keeps going over the HUD or outside the canvas.
     const move = (e: PointerEvent) => {
@@ -37,28 +64,41 @@ export function useOrbitInput(element: RefObject<HTMLElement | null>, camera: Re
       const dy = e.clientY - last.y;
       last.x = e.clientX;
       last.y = e.clientY;
-      if (!dragging && start && Math.hypot(e.clientX - start.x, e.clientY - start.y) > DRAG_THRESHOLD) {
-        dragging = true;
-        onDrag();
-      }
-      if (pointers.size >= 2) {
-        const d = spread();
-        if (pinch > 0 && d > 0) camera.current?.zoomBy(pinch / d);
-        pinch = d;
-        if (!dragging) {
-          dragging = true;
-          onDrag();
+      if (!dragging && start && Math.hypot(e.clientX - start.x, e.clientY - start.y) > DRAG_THRESHOLD) startDrag();
+      const p = pair();
+      if (p) {
+        startDrag();
+        const cam = camera.current;
+        if (cam && mid) {
+          cam.panBy(p.mid.x - mid.x, p.mid.y - mid.y);
+          const { ox, oy } = fromCentre(p.mid.x, p.mid.y);
+          if (pinch > 0 && p.spread > 0) cam.zoomAt(pinch / p.spread, ox, oy);
         }
+        pinch = p.spread;
+        mid = p.mid;
       } else if (dragging) {
-        camera.current?.dragBy(dx, dy);
+        if (e.pointerType === 'mouse') camera.current?.dragBy(dx, dy);
+        else camera.current?.rotateBy(dx, dy);
       }
     };
     const up = (e: PointerEvent) => {
       if (!pointers.delete(e.pointerId)) return;
-      pinch = spread();
+      resetPair();
       // Lifting one finger of a pinch must not turn the other into an orbit jump.
       const rest = [...pointers.values()][0];
       if (rest) start = { ...rest };
+      if (e.type !== 'pointerup' || e.pointerType === 'mouse' || pointers.size > 0) return;
+      if (dragging || multi) {
+        lastTap = null;
+        return;
+      }
+      const now = performance.now();
+      if (lastTap && now - lastTap.t < DOUBLE_TAP_MS && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < DOUBLE_TAP_PX) {
+        lastTap = null;
+        onDrag();
+        const { ox, oy } = fromCentre(e.clientX, e.clientY);
+        camera.current?.toggleZoomAt(ox, oy);
+      } else lastTap = { t: now, x: e.clientX, y: e.clientY };
     };
     const wheel = (e: WheelEvent) => {
       e.preventDefault();
