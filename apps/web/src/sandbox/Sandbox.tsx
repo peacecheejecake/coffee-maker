@@ -14,7 +14,7 @@ import { PLAYER_COLORS } from '../demo/demoLedger';
 import { FONT_URL } from '../fonts';
 
 const NAMES = ['지원', '민수', '하나', '준호', '서연', '태민', '가람', '도윤', '예린', '시우', '채원', '하준', '은비', '건우', '소율', '우진', '다인', '현서', '이든', '나래'];
-const AGES: CupAgeStage[] = ['fresh', 'cobweb', 'ghost', 'rip'];
+const AGES: CupAgeStage[] = ['fresh', 'cobweb', 'cobweb', 'rip'];
 const grade = (n: number): Grade => (n === 0 ? 'AAA' : n <= 2 ? 'A' : n <= 5 ? 'B' : n <= 9 ? 'C' : 'D');
 
 function rng(seed: number) {
@@ -51,7 +51,7 @@ export function Sandbox() {
     const rnd = rng(c.seed);
     return Array.from({ length: c.players }, (_, i) => {
       const n = c.uniformCups ? c.maxCups : Math.floor(rnd() * (c.maxCups + 1));
-      return Array.from({ length: n }, (_, k) => ({ id: `s${i}-${k}`, age: AGES[Math.floor(rnd() * AGES.length)]! }));
+      return Array.from({ length: n }, (_, k) => ({ id: `s${i}-${k}`, age: AGES[Math.floor(rnd() * AGES.length)]!, issuedOn: '2026-10-01' }));
     });
   }, [c.players, c.maxCups, c.uniformCups, c.seed]);
 
@@ -89,7 +89,7 @@ export function Sandbox() {
   const add = useCallback((count: number, tower = pick()) => {
     const ids = Array.from({ length: count }, () => uid('n'));
     const before = cupsRef.current[tower]!.length;
-    setCups((all) => all.map((list, i) => (i === tower ? [...list, ...ids.map((id) => ({ id, age: 'fresh' as const }))] : list)));
+    setCups((all) => all.map((list, i) => (i === tower ? [...list, ...ids.map((id) => ({ id, age: 'fresh' as const, issuedOn: '2026-10-23' }))] : list)));
     const ev: SceneEvent[] = [{ id: uid('ev'), kind: 'cupsAdded', towerId: `s${tower}`, cupIds: ids }];
     if (grade(before) !== grade(before + count)) ev.push({ id: uid('ev'), kind: 'gradeChanged', towerId: `s${tower}`, from: grade(before), to: grade(before + count) });
     setEvents((q) => [...q, ...ev]);

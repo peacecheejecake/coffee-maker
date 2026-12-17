@@ -437,6 +437,9 @@ export const underworldKo = {
   'spectate.lastOne': '참가자가 최소 한 명은 남아야 합니다.',
   'spectate.badge': '👀 관전',
   'spectate.tag': '관전 중',
+  'cup.hint': '{date}에 쌓임 · {days}일 전',
+  'cup.hintToday': '{date}에 쌓임 · 오늘',
+  'cup.hintBox': '{from} ~ {to}에 쌓임 · {cups}잔',
 
   'calendar.title': '일정',
   'calendar.open': '일정',

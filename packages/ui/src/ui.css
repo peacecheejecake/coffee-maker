@@ -1485,6 +1485,26 @@ input[type='color'] {
   background: var(--cm-surface-2);
 }
 
+/* ── Cup date tooltip (rendered by the 3D scene package, follows the mouse) ── */
+
+.cm-cup-tip {
+  position: absolute;
+  transform: translate(-50%, calc(-100% - 12px));
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--cm-panel);
+  border: 1px solid var(--cm-border);
+  color: var(--cm-text);
+  font-size: 13px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+.cm-cup-tip[data-below='true'] {
+  transform: translate(-50%, 20px);
+}
+
 /* ── TV dashboard ────────────────────────────────────────── */
 
 .cm-tv-board {

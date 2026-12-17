@@ -78,10 +78,11 @@
 | 경과 | 컵 외형 |
 |---|---|
 | 7일+ | 거미줄 |
-| 30일+ | 반투명 유령 컵, 작은 원혼이 주위를 맴돎 |
-| 100일+ | 묘비 모양 라벨 "R.I.P. ☕" |
+| 100일+ | 거미줄 + 묘비 모양 라벨 "R.I.P. ☕" |
 
-상환은 언제나 묵은 업보(근무일이 가장 오래된 잔)부터다. 아래쪽 유령 컵이 빠지고 위 컵들이 내려앉는다. ([ADR 0007](adr/0007-redeem-oldest-first.md))
+컵은 아무리 오래돼도 불투명하다. 마우스를 올리면 쌓인 날짜와 경과일이 툴팁으로 나온다(캐리어 박스는 담긴 잔들의 기간과 잔 수).
+
+상환은 언제나 묵은 업보(근무일이 가장 오래된 잔)부터다. 아래쪽 컵이 빠지고 위 컵들이 내려앉는다. ([ADR 0007](adr/0007-redeem-oldest-first.md))
 
 ---
 
@@ -450,7 +451,7 @@ project(events)                                    => LedgerState
 creditGrade(tower)                                 => { grade, title }
 tallyWaive(proposal, votes, policy)                => 'pending' | 'approved' | 'rejected'
                                                       // 기한 만료는 시각이 필요하므로 selector에서 now로 판정
-cupAgeStage(cup, now)                              => 'fresh' | 'cobweb' | 'ghost' | 'rip'
+cupAgeStage(cup, now)                              => 'fresh' | 'cobweb' | 'rip'
 ```
 
 **Projection**

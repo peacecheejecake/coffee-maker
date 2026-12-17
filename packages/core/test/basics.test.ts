@@ -153,7 +153,7 @@ describe('credit & aging', () => {
   it.each([
     ['2026-10-23', 'fresh'],
     ['2026-10-16', 'cobweb'],
-    ['2026-09-23', 'ghost'],
+    ['2026-09-23', 'cobweb'],
     ['2026-07-15', 'rip'],
   ])('cup issued %s is %s on 2026-10-23', (issuedOn, age) => {
     expect(cupAge(issuedOn, '2026-10-23')).toBe(age);

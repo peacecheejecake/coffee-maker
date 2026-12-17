@@ -1,5 +1,5 @@
 import { currentRuleset, toMinutes } from '@coffee/core';
-import type { TimeOfDay } from '@coffee/scene';
+import type { CupView, TimeOfDay } from '@coffee/scene';
 import { AppShell, TvShell, useLedger, useUi, type SceneSlotProps } from '@coffee/ui';
 import { Component, lazy, Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 
@@ -9,7 +9,7 @@ import { FONT_URL, fontFor } from './fonts';
 
 /** Rigged reaper exported by scripts/blender/reaper.py (meshopt-compressed). */
 const REAPER_MODEL_URL = '/models/reaper.glb';
-import { toSceneModel } from './model/toSceneModel';
+import { cupHint, toSceneModel } from './model/toSceneModel';
 import { useSceneEvents } from './model/useSceneEvents';
 
 // three.js + R3F are most of the bundle; the HUD and sheets work while the scene streams in.
@@ -72,6 +72,7 @@ function SceneView({ focusId, focusDesk, onSelectTower, controls = false }: Scen
     () => ({ ...toSceneModel(ledger, today, focusId, { spectator: spectatorTag }), focusDesk }),
     [ledger, today, focusId, focusDesk, spectatorTag],
   );
+  const hintFor = useCallback((cups: readonly CupView[]) => cupHint(cups, today, t), [today, t]);
   const { queue, consume } = useSceneEvents(groupId, ledger, events);
   const [animating, setAnimating] = useState(false);
   const [reaperReady, setReaperReady] = useState(false);
@@ -104,6 +105,7 @@ function SceneView({ focusId, focusDesk, onSelectTower, controls = false }: Scen
             onAnimatingChange={setAnimating}
             onSfx={sfx}
             timeOfDay={timeOfDay}
+            cupHint={hintFor}
             rollCall={minutes >= start - 10 && minutes < start}
             reaperLines={reaperLines}
             resolveFont={fontFor}

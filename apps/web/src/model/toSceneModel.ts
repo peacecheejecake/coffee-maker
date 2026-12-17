@@ -2,6 +2,7 @@ import {
   activePlayers,
   creditGrade,
   cupAge,
+  daysBetween,
   isSpectator,
   outstanding,
   playerStats,
@@ -11,7 +12,8 @@ import {
   type PlayerId,
   type WorkDate,
 } from '@coffee/core';
-import type { SceneModel } from '@coffee/scene';
+import type { CupView, SceneModel } from '@coffee/scene';
+import type { Translate } from '@coffee/theme';
 
 /** Words the scene prints but cannot translate itself. */
 export interface SceneLabels {
@@ -52,6 +54,7 @@ export function toSceneModel(
         cups: cups.map((c) => ({
           id: c.id,
           age: cupAge(c.issuedOn, today),
+          issuedOn: c.issuedOn,
           ...(underReview(c.sourceId) && { underReview: true }),
         })),
         receivedCount: tower?.received.length ?? 0,
@@ -63,4 +66,15 @@ export function toSceneModel(
       };
     }),
   };
+}
+
+/** Tooltip for a hovered cup, or for a carrier box holding several: when it was stacked and how long ago. */
+export function cupHint(cups: readonly CupView[], today: WorkDate, t: Translate): string {
+  const dates = cups.map((c) => c.issuedOn).sort();
+  const from = dates[0];
+  const to = dates.at(-1);
+  if (from === undefined || to === undefined) return '';
+  if (cups.length > 1) return t('cup.hintBox', { from, to, cups: cups.length });
+  const days = daysBetween(from, today);
+  return days > 0 ? t('cup.hint', { date: from, days }) : t('cup.hintToday', { date: from });
 }

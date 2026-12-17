@@ -107,8 +107,6 @@ export function CupInstances({
   const lid = useRef<InstancedMesh>(null);
   const sleeve = useRef<InstancedMesh>(null);
   const tags = useRef<InstancedMesh>(null);
-  const ghostBody = useRef<InstancedMesh>(null);
-  const ghostLid = useRef<InstancedMesh>(null);
   const webs = useRef<InstancedMesh>(null);
   const rips = useRef<InstancedMesh>(null);
   const displayY = useRef(new Map<string, number>());
@@ -119,13 +117,12 @@ export function CupInstances({
   useFrame((_, delta) => {
     const state = fx.current;
     const meshes = [body.current, lid.current, sleeve.current];
-    const extras = [tags.current, ghostBody.current, ghostLid.current, webs.current, rips.current];
+    const extras = [tags.current, webs.current, rips.current];
     if (!state || meshes.some((m) => !m) || extras.some((m) => !m)) return;
     const k = 1 - Math.exp(-12 * Math.min(delta, 1 / 20));
     let moving = false;
     let n = 0;
     let t = 0;
-    let g = 0;
     let w = 0;
     let r = 0;
     const seen = new Set<string>();
@@ -148,23 +145,16 @@ export function CupInstances({
 
       const m = s.base.clone().multiply(local(s, y, lean, xz, sy));
       if (s.underReview) tags.current!.setMatrixAt(t++, m.clone().multiply(tagOffset));
-      // 30+ days unpaid: the cup turns into a ghost of itself (DESIGN.md §1.4).
-      if (s.age === 'ghost' || s.age === 'rip') {
-        ghostBody.current!.setMatrixAt(g, m);
-        ghostLid.current!.setMatrixAt(g++, m);
-        if (s.age === 'rip') rips.current!.setMatrixAt(r++, m.clone().multiply(ripOffset));
-        continue;
-      }
       for (const mesh of meshes) mesh!.setMatrixAt(n, m);
       sleeve.current!.setColorAt(n, s.color);
-      if (s.age === 'cobweb') webs.current!.setMatrixAt(w++, m.clone().multiply(webOffset));
+      // Old cups gather extras but stay solid (DESIGN.md §1.4).
+      if (s.age !== 'fresh') webs.current!.setMatrixAt(w++, m.clone().multiply(webOffset));
+      if (s.age === 'rip') rips.current!.setMatrixAt(r++, m.clone().multiply(ripOffset));
       n++;
     }
     for (const id of displayY.current.keys()) if (!seen.has(id)) displayY.current.delete(id);
     const counts = new Map<InstancedMesh, number>([
       [tags.current!, t],
-      [ghostBody.current!, g],
-      [ghostLid.current!, g],
       [webs.current!, w],
       [rips.current!, r],
     ]);
@@ -189,12 +179,6 @@ export function CupInstances({
       </instancedMesh>
       <instancedMesh key={`tag-${capacity}`} ref={tags} args={[tagGeometry, undefined, capacity]} frustumCulled={false}>
         <meshStandardMaterial color={PALETTE.review} emissive={PALETTE.review} emissiveIntensity={0.6} roughness={0.6} />
-      </instancedMesh>
-      <instancedMesh key={`gbody-${capacity}`} ref={ghostBody} args={[geo.body, undefined, capacity]} frustumCulled={false}>
-        <meshStandardMaterial color="#cfe8ff" emissive="#7fd8ff" emissiveIntensity={0.35} transparent opacity={0.38} depthWrite={false} />
-      </instancedMesh>
-      <instancedMesh key={`glid-${capacity}`} ref={ghostLid} args={[geo.lid, undefined, capacity]} frustumCulled={false}>
-        <meshStandardMaterial color="#9fb6d6" transparent opacity={0.3} depthWrite={false} />
       </instancedMesh>
       <instancedMesh key={`web-${capacity}`} ref={webs} args={[webGeometry, undefined, capacity]} frustumCulled={false}>
         <meshBasicMaterial map={cobwebTexture()} transparent side={DoubleSide} depthWrite={false} />

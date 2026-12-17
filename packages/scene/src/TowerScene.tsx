@@ -13,7 +13,7 @@ import { Floor, Lighting } from './environment/Environment';
 import { DESK, PEDESTAL } from './layout/dimensions';
 import { unionBounds } from './layout/framing';
 import { deskBounds, placeTowers, towerBounds } from './layout/sceneLayout';
-import type { SceneEvent, SceneModel } from './model';
+import type { CupView, SceneEvent, SceneModel } from './model';
 import { ReaperDesk } from './reaper/ReaperDesk';
 import { BallotPlaques, PedestalLotuses } from './tower/BallotPlaques';
 import { Tower } from './tower/Tower';
@@ -53,12 +53,16 @@ export interface TowerSceneProps {
   frameloop?: 'demand' | 'always';
   /** On-screen zoom buttons (their accessible labels); omitted = no buttons. Drag/wheel/pinch work regardless. */
   zoomButtons?: { zoomIn: string; zoomOut: string };
+  /** Text shown while the mouse is over a cup, or over a carrier box (all the cups in it). Omitted = no tooltip. */
+  cupHint?: (cups: readonly CupView[]) => string;
   /** Extra scene children, e.g. dev probes. */
   children?: ReactNode;
 }
 
 /** Zoom step of the on-screen buttons. */
 const ZOOM_STEP = 1.25;
+/** Keeps the (centred) cup tooltip inside the left and right screen edges, px. */
+const TIP_MARGIN = 120;
 
 const isCoarsePointer = () => typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
 const prefersReducedMotion = () =>
@@ -83,6 +87,7 @@ export function TowerScene({
   onReaperReady,
   frameloop = 'demand',
   zoomButtons,
+  cupHint,
   children,
 }: TowerSceneProps) {
   const fx = useRef<FxState>(createFx());
@@ -181,6 +186,22 @@ export function TowerScene({
     [onSelectTower],
   );
 
+  const [hover, setHover] = useState<{ towerId: string; itemId: string } | null>(null);
+  const tip = useRef<HTMLDivElement>(null);
+  const onHover = useCallback((towerId: string, itemId: string | null) => {
+    setHover((h) => {
+      // Towers report independently: leaving one must not clear what another just reported.
+      if (itemId === null) return h?.towerId === towerId ? null : h;
+      return h?.towerId === towerId && h.itemId === itemId ? h : { towerId, itemId };
+    });
+  }, []);
+  const hint = useMemo(() => {
+    const item = hover && placed.find((p) => p.tower.id === hover.towerId)?.items.find((i) => i.id === hover.itemId);
+    // A cup still in the air is not where the pointer found it.
+    if (!item || !cupHint || hidden.has(item.id)) return null;
+    return cupHint(item.kind === 'box' ? item.contents : [item.cup]);
+  }, [hover, placed, hidden, cupHint]);
+
   return (
     <div style={{ position: 'absolute', inset: 0 }}>
       {/* A tap while something animates skips to the end instead of selecting. */}
@@ -189,6 +210,20 @@ export function TowerScene({
         style={{ position: 'absolute', inset: 0, touchAction: 'none' }}
         onPointerDownCapture={() => {
           suppressClick.current = runner.current?.skip() ?? false;
+          setHover(null);
+        }}
+        // Zooming moves the cups under a still pointer.
+        onWheel={() => setHover(null)}
+        onPointerMoveCapture={(e) => {
+          // Straight to the DOM: following the pointer must not re-render the scene.
+          const el = tip.current;
+          if (!el) return;
+          const box = e.currentTarget.getBoundingClientRect();
+          const x = e.clientX - box.left;
+          const y = e.clientY - box.top;
+          el.style.left = `${Math.min(Math.max(x, TIP_MARGIN), box.width - TIP_MARGIN)}px`;
+          el.style.top = `${y}px`;
+          el.dataset.below = String(y < 60);
         }}
       >
         <Canvas
@@ -222,7 +257,7 @@ export function TowerScene({
           )}
           <IdleTicker enabled={idle && frameloop === 'demand'} />
           {placed.map((p) => (
-            <Tower key={p.tower.id} placed={p} fontUrl={fontFor(p.tower.name + (p.tower.tag ?? ''))} onSelect={select} />
+            <Tower key={p.tower.id} placed={p} fontUrl={fontFor(p.tower.name + (p.tower.tag ?? ''))} onSelect={select} onHover={onHover} />
           ))}
           <FxLayer fx={fx} ghosts={ghosts} />
           <Runner
@@ -245,6 +280,9 @@ export function TowerScene({
           />
           {children}
         </Canvas>
+      </div>
+      <div ref={tip} className="cm-cup-tip" role="tooltip" hidden={hint === null}>
+        {hint}
       </div>
       {zoomButtons && (
         <div className="cm-zoom" role="group">

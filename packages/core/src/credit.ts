@@ -11,13 +11,12 @@ export function creditGrade(outstanding: number): CreditGrade {
   return 'D';
 }
 
-export type CupAge = 'fresh' | 'cobweb' | 'ghost' | 'rip';
+export type CupAge = 'fresh' | 'cobweb' | 'rip';
 
 /** Visual aging of unpaid cups. Purely cosmetic; never affects the debt. */
 export function cupAge(issuedOn: WorkDate, today: WorkDate): CupAge {
   const days = daysBetween(issuedOn, today);
   if (days >= 100) return 'rip';
-  if (days >= 30) return 'ghost';
   if (days >= 7) return 'cobweb';
   return 'fresh';
 }

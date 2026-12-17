@@ -1,7 +1,9 @@
 import { RoundedBox, Text } from '@react-three/drei';
 import type { ThreeEvent } from '@react-three/fiber';
 import { Suspense } from 'react';
+import { Ray } from 'three';
 import { PEDESTAL } from '../layout/dimensions';
+import { pickItem } from '../layout/pick';
 import type { PlacedTower } from '../layout/sceneLayout';
 import { PALETTE } from '../palette';
 import { BADGE, PLAQUE } from './fixtures';
@@ -10,14 +12,27 @@ interface TowerProps {
   placed: PlacedTower;
   fontUrl: string;
   onSelect?: (id: string) => void;
+  /** The mouse moved onto a cup or carrier box of this tower (its item id), or off all of them (null). */
+  onHover?: (towerId: string, itemId: string | null) => void;
 }
 
+const ray = new Ray();
+
 /** Per-tower parts that cannot be instanced: the name/grade text and the click target. */
-export function Tower({ placed, fontUrl, onSelect }: TowerProps) {
+export function Tower({ placed, fontUrl, onSelect, onHover }: TowerProps) {
   const { tower, slot, height } = placed;
   const click = (e: ThreeEvent<MouseEvent>) => {
     e.stopPropagation();
     onSelect?.(tower.id);
+  };
+  const move = (e: ThreeEvent<PointerEvent>) => {
+    // Touch has no hover, and a pressed button means the camera is being dragged.
+    if (e.pointerType === 'touch' || e.buttons !== 0) return onHover?.(tower.id, null);
+    ray.copy(e.ray).applyMatrix4(e.eventObject.parent!.matrixWorld.clone().invert());
+    const item = pickItem(placed.items, ray.origin, ray.direction);
+    // The hit area is wider than the cups: beside them, let the tower behind have the pointer.
+    if (item) e.stopPropagation();
+    onHover?.(tower.id, item?.id ?? null);
   };
 
   return (
@@ -50,7 +65,7 @@ export function Tower({ placed, fontUrl, onSelect }: TowerProps) {
       </group>
 
       {/* Hit area covering the whole stack. three's raycaster ignores `visible`, so this costs no draw call. */}
-      <mesh position={[0, height / 2, 0]} visible={false} onClick={click}>
+      <mesh position={[0, height / 2, 0]} visible={false} onClick={click} onPointerMove={move} onPointerOut={() => onHover?.(tower.id, null)}>
         <cylinderGeometry args={[PEDESTAL.radius, PEDESTAL.radius, height + 0.2, 12]} />
       </mesh>
     </group>
