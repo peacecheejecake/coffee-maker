@@ -564,7 +564,7 @@ seq(
   - 파이프라인: `gltf-transform` (meshopt 압축, 텍스처 리사이즈) → `assets/models/*.glb`, 총 2MB 이하
 - [ ] `CharacterModel` 교체: 프리미티브 → glb, 애니메이션 상태머신 (idle 가중치 랜덤 + 이벤트 액션 → idle 복귀)
 - [ ] 저승사자 반응: 등급 B 이상 플레이어를 가끔 힐끗, 9시 직전 명부 펼침, 탭 시 대사 말풍선(theme 대사 풀)
-- [ ] 묵은 업보 외형: 인스턴스 속성 `aAge` + 셰이더 청크(거미줄 오버레이, 유령 반투명/프레넬) + 원혼 파티클
+- [ ] 묵은 업보 외형: 인스턴스 속성 `aAge` + 셰이더 청크(거미줄 오버레이). 컵은 반투명해지지 않음 — 쌓인 날은 hover 툴팁으로
 - [ ] 마일스톤 장식(CAUTION, 깃발, 구름, 왕관), 등급 D 지옥불/사슬
 - [ ] 환경: 시간대 조명 프리셋 3종, 반딧불 영혼, idle 저빈도 렌더(15fps로 김/sway)
 - [ ] 사운드: WebAudio 래퍼 + 오디오 스프라이트 (stamp, drop, wobble creak, poof, ascend chime, tear, tick) + 음소거 토글

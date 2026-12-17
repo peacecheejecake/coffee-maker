@@ -11,7 +11,7 @@ export interface StackJitter {
 
 export type StackItem =
   | { kind: 'cup'; id: string; cup: CupView; y: number; jitter: StackJitter }
-  | { kind: 'box'; id: string; cups: number; y: number; jitter: StackJitter };
+  | { kind: 'box'; id: string; cups: number; contents: readonly CupView[]; y: number; jitter: StackJitter };
 
 export interface StackOptions {
   /** Start compressing once a tower has more cups than this. */
@@ -48,9 +48,9 @@ export function stackItems(
   let y = PEDESTAL.height;
 
   for (let b = 0; b < boxes; b++) {
-    const first = cups[b * CARRIER_BOX.cups];
-    const id = `box:${first?.id ?? b}`;
-    items.push({ kind: 'box', id, cups: CARRIER_BOX.cups, y, jitter: jitterFor(id) });
+    const contents = cups.slice(b * CARRIER_BOX.cups, (b + 1) * CARRIER_BOX.cups);
+    const id = `box:${contents[0]?.id ?? b}`;
+    items.push({ kind: 'box', id, cups: CARRIER_BOX.cups, contents, y, jitter: jitterFor(id) });
     y += CARRIER_BOX.height;
   }
   for (const cup of cups.slice(boxed)) {

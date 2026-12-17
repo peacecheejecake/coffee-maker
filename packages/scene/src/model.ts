@@ -2,11 +2,13 @@
  * The scene's input contract. The scene never imports domain types; the app maps ledger state into this.
  */
 export type Grade = 'AAA' | 'A' | 'B' | 'C' | 'D';
-export type CupAgeStage = 'fresh' | 'cobweb' | 'ghost' | 'rip';
+export type CupAgeStage = 'fresh' | 'cobweb' | 'rip';
 
 export interface CupView {
   id: string;
   age: CupAgeStage;
+  /** Work date the cup was stacked for, YYYY-MM-DD. */
+  issuedOn: string;
   /** Its late record has an open waive proposal: the cup wears a "심의 중" tag. */
   underReview?: boolean;
 }

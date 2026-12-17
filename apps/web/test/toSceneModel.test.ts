@@ -1,7 +1,8 @@
 import { asPlayerId, project } from '@coffee/core';
+import { createTranslator } from '@coffee/theme';
 import { describe, expect, it } from 'vitest';
 import { createDemoLedger } from '../src/demo/demoLedger';
-import { toSceneModel } from '../src/model/toSceneModel';
+import { cupHint, toSceneModel } from '../src/model/toSceneModel';
 
 describe('toSceneModel', () => {
   const TODAY = '2026-10-23';
@@ -44,5 +45,19 @@ describe('toSceneModel', () => {
     const towers = toSceneModel(watching, TODAY, null, { spectator: '관전' }).towers;
     expect(towers.find((t) => t.name === '민수')).toMatchObject({ tag: '관전', cups: { length: 7 } });
     expect(towers.filter((t) => t.tag !== undefined).map((t) => t.name)).toEqual(['민수']);
+  });
+});
+
+describe('cupHint', () => {
+  const t = createTranslator('underworld');
+  const cup = (issuedOn: string) => ({ id: issuedOn, age: 'fresh' as const, issuedOn });
+
+  it('says when a cup was stacked and how long ago', () => {
+    expect(cupHint([cup('2026-09-23')], '2026-10-23', t)).toBe('2026-09-23에 쌓임 · 30일 전');
+    expect(cupHint([cup('2026-10-23')], '2026-10-23', t)).toBe('2026-10-23에 쌓임 · 오늘');
+  });
+
+  it('gives the date range of a carrier box', () => {
+    expect(cupHint([cup('2026-09-01'), cup('2026-09-20')], '2026-10-23', t)).toBe('2026-09-01 ~ 2026-09-20에 쌓임 · 2잔');
   });
 });

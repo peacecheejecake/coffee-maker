@@ -5,7 +5,7 @@ import { frameBounds, unionBounds, type Bounds } from '../src/layout/framing';
 import { CARRIER_BOX, PEDESTAL, STACK_STEP } from '../src/layout/dimensions';
 import { hashString } from '../src/random';
 
-const cups = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `c${i}`, age: 'fresh' as const }));
+const cups = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `c${i}`, age: 'fresh' as const, issuedOn: '2026-10-01' }));
 
 describe('towerSlots', () => {
   it('is empty for no towers', () => {

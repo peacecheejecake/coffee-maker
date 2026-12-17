@@ -21,6 +21,16 @@ test('tapping a tower focuses it and opens the ledger; closing returns to overvi
   await expect(sheet).toBeHidden();
 });
 
+test('hovering a cup shows the day it was stacked', async ({ page }) => {
+  await startDemo(page);
+  const tip = page.getByRole('tooltip');
+  await expect(tip).toBeHidden();
+  await page.mouse.move(395, 420);
+  await expect(tip).toHaveText(/^\d{4}-\d{2}-\d{2}에 쌓임 · (\d+일 전|오늘)$/);
+  await page.mouse.move(20, 420);
+  await expect(tip).toBeHidden();
+});
+
 test('mobile portrait framing @visual', async ({ page }) => {
   await stillScene(page);
   await page.setViewportSize({ width: 390, height: 844 });
