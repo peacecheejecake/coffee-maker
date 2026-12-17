@@ -44,15 +44,17 @@ export function StampPad({ onStamp, disabled }: { onStamp: (q: StampQuality) => 
 
   return (
     <div className="cm-stamp">
-      <div className="cm-stamp-paper" aria-live="polite">
-        {seal ? <img src={seal} alt={t(`redeem.quality.${result!}`)} className="cm-stamp-mark" /> : <span className="cm-muted">{t('redeem.stampHint')}</span>}
-      </div>
       {result ? (
-        <p className="cm-stamp-result">{t(`redeem.quality.${result}`)}</p>
+        <>
+          <div className="cm-stamp-paper" aria-live="polite">
+            <img src={seal!} alt={t(`redeem.quality.${result}`)} className="cm-stamp-mark" />
+          </div>
+          <p className="cm-stamp-result">{t(`redeem.quality.${result}`)}</p>
+        </>
       ) : (
         <button
           type="button"
-          className={`cm-stamp-button ${sweet ? 'is-sweet' : ''}`}
+          className={`cm-stamp-paper cm-stamp-button ${sweet ? 'is-sweet' : ''}`}
           aria-label={t('redeem.stampAria')}
           disabled={disabled}
           style={{ ['--gauge' as string]: String(Math.min(1, gauge / STAMP.max)) }}
@@ -72,8 +74,11 @@ export function StampPad({ onStamp, disabled }: { onStamp: (q: StampQuality) => 
             if (e.key === ' ' || e.key === 'Enter') release();
           }}
         >
-          <span className="cm-stamp-knob" aria-hidden>
-            完納
+          <span className="cm-stamp-ring" aria-hidden>
+            <span className="cm-stamp-knob">完納</span>
+          </span>
+          <span className="cm-stamp-hint" aria-hidden>
+            {t('redeem.stampHint')}
           </span>
         </button>
       )}
