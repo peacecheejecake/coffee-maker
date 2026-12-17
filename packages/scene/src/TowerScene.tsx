@@ -51,7 +51,7 @@ export interface TowerSceneProps {
   onReaperReady?: () => void;
   /** "demand" (default) renders only when something changes; "always" for profiling. */
   frameloop?: 'demand' | 'always';
-  /** On-screen zoom buttons (their accessible labels); omitted = no buttons. Drag/wheel/pinch work regardless. */
+  /** On-screen zoom buttons (their accessible labels); omitted = no buttons. Hidden on touch screens (pinch / double tap there). */
   zoomButtons?: { zoomIn: string; zoomOut: string };
   /** Text shown while the mouse is over a cup, or over a carrier box (all the cups in it). Omitted = no tooltip. */
   cupHint?: (cups: readonly CupView[]) => string;
