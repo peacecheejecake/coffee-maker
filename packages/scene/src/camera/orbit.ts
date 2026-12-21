@@ -2,7 +2,7 @@ import type { Bounds, Vec3 } from '../layout/framing';
 
 /**
  * The user's adjustments on top of the automatic framing. Mouse: drag to orbit and travel up the towers,
- * wheel / buttons to zoom. Touch: one finger orbits, two fingers pinch-zoom and move, double tap zooms.
+ * wheel / buttons to zoom, middle-button or ⌘/ctrl drag to orbit and tilt. Touch: one finger orbits, two fingers pinch-zoom and move, double tap zooms.
  */
 export interface UserView {
   /** Radians around the vertical axis through the framed target (0 = straight on). */

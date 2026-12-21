@@ -6,9 +6,16 @@ import { DRAG_THRESHOLD } from './orbit';
 const DOUBLE_TAP_MS = 300;
 const DOUBLE_TAP_PX = 30;
 
+/** Mac uses ⌘ for the modifier (ctrl+click there opens the context menu); elsewhere ctrl. */
+const isMac = () => typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+
+/** Middle-button drag or modifier+drag: the mouse turns the view freely, like one finger on a touch screen. */
+const isRotateDrag = (e: PointerEvent) => e.button === 1 || (e.button === 0 && (isMac() ? e.metaKey : e.ctrlKey));
+
 /**
  * Mouse/touch camera input on `element`.
- * Mouse: drag orbits and travels up/down tall towers, the wheel zooms.
+ * Mouse: drag orbits and travels up/down tall towers, the wheel zooms. Middle-button drag or ⌘/ctrl+drag
+ * (⌘ on Mac, ctrl elsewhere) turns the view instead: sideways orbits, vertically tilts.
  * Touch: one finger orbits, two fingers pinch-zoom and move the scene, a double tap zooms in or back out.
  * A press only becomes a drag past DRAG_THRESHOLD pixels; `onDrag` fires once then, so the caller can
  * swallow the click that follows (taps on towers keep working). A double tap swallows its second click too.
@@ -25,6 +32,8 @@ export function useOrbitInput(element: RefObject<HTMLElement | null>, camera: Re
     let pinch = 0;
     let mid: { x: number; y: number } | null = null;
     let lastTap: { t: number; x: number; y: number } | null = null;
+    /** Whether the mouse press that started this drag turns the view (middle button or modifier). */
+    let rotate = false;
 
     const pair = () => {
       const [a, b] = [...pointers.values()];
@@ -47,7 +56,12 @@ export function useOrbitInput(element: RefObject<HTMLElement | null>, camera: Re
     };
 
     const down = (e: PointerEvent) => {
-      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      if (e.pointerType === 'mouse') {
+        if (e.button !== 0 && e.button !== 1) return;
+        rotate = isRotateDrag(e);
+        // No autoscroll on the middle button.
+        if (e.button === 1) e.preventDefault();
+      }
       pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (pointers.size === 1) {
         start = { x: e.clientX, y: e.clientY };
@@ -77,7 +91,7 @@ export function useOrbitInput(element: RefObject<HTMLElement | null>, camera: Re
         pinch = p.spread;
         mid = p.mid;
       } else if (dragging) {
-        if (e.pointerType === 'mouse') camera.current?.dragBy(dx, dy);
+        if (e.pointerType === 'mouse' && !rotate) camera.current?.dragBy(dx, dy);
         else camera.current?.rotateBy(dx, dy);
       }
     };
@@ -107,13 +121,20 @@ export function useOrbitInput(element: RefObject<HTMLElement | null>, camera: Re
       camera.current?.zoomBy(Math.exp(px * (e.ctrlKey ? 0.01 : 0.0015)));
     };
 
+    // Backstop for browsers that still start middle-button autoscroll from mousedown.
+    const middleDown = (e: MouseEvent) => {
+      if (e.button === 1) e.preventDefault();
+    };
+
     el.addEventListener('pointerdown', down);
+    el.addEventListener('mousedown', middleDown);
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
     window.addEventListener('pointercancel', up);
     el.addEventListener('wheel', wheel, { passive: false });
     return () => {
       el.removeEventListener('pointerdown', down);
+      el.removeEventListener('mousedown', middleDown);
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
       window.removeEventListener('pointercancel', up);
